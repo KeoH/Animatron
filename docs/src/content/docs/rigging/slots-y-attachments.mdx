@@ -1,0 +1,85 @@
+---
+title: Slots, Draw Order y Attachments
+description: Desacoplamiento entre estructura espacial (Huesos), orden de pintado (Slots) y contenido visual o lógico (Attachments).
+---
+
+import { Badge, Aside } from '@astrojs/starlight/components';
+
+Una de las mejores decisiones arquitectónicas introducidas por Spine —y que **Animatron** debe adoptar como pilar central— es **no adjuntar sprites directamente a los huesos**, sino introducir un nodo intermedio llamado **Slot**.
+
+## La Tríada `Bone` → `Slot` → `Attachment` <Badge text="MVP" variant="success" />
+
+```mermaid
+flowchart LR
+    Skel["Skeleton (Personaje)"] --> Root["root (Bone)"]
+    Root --> Torso["torso (Bone)"]
+    Torso --> Head["head (Bone)"]
+
+    Head --> EyesSlot["eyes (Slot: Z-Order, RGBA, Blend)"]
+    Head --> MouthSlot["mouth (Slot: Z-Order, RGBA, Blend)"]
+
+    EyesSlot -->|"Activo"| EyeOpen["eye_open (Region Attachment)"]
+    EyesSlot -.->|"Inactivo"| EyeBlink["eye_blink (Region Attachment)"]
+    EyesSlot -.->|"Inactivo"| EyeAngry["eye_angry (Region Attachment)"]
+
+    MouthSlot -->|"Activo"| MouthIdle["mouth_idle (Region Attachment)"]
+    MouthSlot -.->|"Inactivo"| MouthShout["mouth_shout (Mesh Attachment)"]
+```
+
+¿Por qué esta separación es tan potente?
+1. **Un mismo Slot puede contener múltiples Attachments mutuamente excluyentes:** En un momento dado, el slot `hand_R` muestra `sword_iron`, `sword_fire` o `open_palm`, cambiando con un solo fotograma clave sin duplicar huesos ni ensuciar el orden de dibujo.
+2. **El Orden de Dibujo (*Draw Order*) vive en una lista plana global de Slots:** Un brazo que es hijo del torso puede dibujarse *por detrás* de la espalda en el fotograma 0 y pasar *por delante* del pecho y el escudo en el fotograma 12 durante un espadazo, independientemente de su posición en el árbol jerárquico de huesos.
+
+---
+
+## Propiedades del Slot <Badge text="MVP" variant="success" />
+
+- **Hueso propietario (`bone`):** Define la transformación espacial heredada.
+- **Color y Opacidad (`RGBA`):** Multiplicador de color animable (permite desvanecer efectos de corte, humo o partes del personaje).
+- **Color Oscuro (`darkColor` / *Tint Black*)** <Badge text="Fase 3 / Pro" variant="tip" />: Segundo color RGB para tintar píxeles oscuros sin alterar el canal alfa.
+- **Modo de fusión (*Blend Mode*)** <Badge text="MVP" variant="success" />:
+  - `Normal` (Alpha blending estándar / Premultiplied Alpha)
+  - `Additive` (Brillos mágicos, fuego, láseres, estelas de espada)
+  - `Multiply` (Sombras proyectadas, oscurecimiento ambiental)
+  - `Screen` (Iluminación suave)
+- **Attachment activo (`attachment`):** Referencia al adjunto visible actualmente (o `null` para ocultar el slot sin alterar su color).
+
+---
+
+## Catálogo de Tipos de Attachments
+
+Animatron debe unificar los adjuntos gráficos de Spine con los adjuntos orientados a mecánicas de juego de Spriter:
+
+### 1. Region Attachment (Sprite Rectangular) <Badge text="MVP" variant="success" />
+Imagen 2D estándar referenciada por su ruta/clave en el atlas. Posee su propio offset local `(x, y)`, rotación, escala `(scaleX, scaleY)` y tamaño base respecto al hueso del slot. Es la primitiva más rápida de renderizar (2 triángulos / 4 vértices).
+
+### 2. Sequence Attachment (Secuencia Frame-by-Frame) <Badge text="Fase 2" variant="note" />
+Permite que un `Region` o `Mesh` reproduzca automáticamente una secuencia numerada de texturas (`flame_01` ... `flame_08`) con modos `Loop`, `Once`, `PingPong` y control de FPS o índice explícito en la línea de tiempo. Ideal para efectos híbridos (fuego, explosiones, capas ondeando estilo anime).
+
+### 3. Mesh Attachment (Malla Poligonal Deformable) <Badge text="Fase 2" variant="note" />
+Polígono triangulado con coordenadas UV mapeadas sobre la región de textura, capaz de vincular sus vértices a múltiples huesos (*Weighted Mesh*) y recibir desplazamientos por vértice (*FFD*). Detallado en [Mallas 2D, Pesos y FFD](/rigging/mallas-y-deformacion/).
+
+### 4. Bounding Box / Hitbox & Hurtbox Attachment <Badge text="Fase 2" variant="note" />
+ Inspirado directamente en las necesidades de juegos de lucha, plataformas y *hack & slash* (donde Spriter destacaba):
+- Polígono convexo/cóncavo o caja orientada acoplada al slot (y deformable por huesos si tiene pesos).
+- **Categoría semántica tipada:** `Hurtbox` (vulnerable), `Hitbox` (daño activo), `Collision` (física de entorno), `Trigger` (sensor).
+- Metadatos opcionales por caja (ej. multiplicador de daño, capa/máscara de colisión).
+
+### 5. Point / Action Socket Attachment <Badge text="Fase 2" variant="note" />
+Punto espacial con posición `(x, y)` y orientación angular que el motor del juego puede consultar en tiempo real:
+- Cañón de un arma para instanciar proyectiles con el ángulo exacto del retroceso.
+- Punto de anclaje para emisores de partículas del motor (sangre, chispas, pisadas).
+- Punto de agarre para conectar objetos externos en tiempo de ejecución.
+
+### 6. Path Attachment (Curva Spline) <Badge text="Fase 3 / Pro" variant="tip" />
+Curva cúbica Bézier abierta o cerrada (cuyos nodos de control también pueden pesarse a huesos) utilizada por las *Path Constraints* para deslizar cadenas de huesos sobre ella.
+
+### 7. Clipping Attachment (Máscara de Recorte Poligonal) <Badge text="Fase 3 / Pro" variant="tip" />
+Polígono arbitrario (deformable con huesos o FFD) que recorta el renderizado de todos los slots comprendidos entre el slot de inicio de máscara y un `endSlot` designado. Fundamental para pupilas dentro de la esclerótica del ojo, barras de líquido o portales dimensionales.
+
+### 8. Sub-Entity Attachment (Entidad Anidada estilo Spriter) <Badge text="Fase 3 / Pro" variant="tip" />
+Referencia a otro esqueleto/entidad del proyecto con selector de su propia animación activa, velocidad y fase temporal. Permite reutilizar rigs complejos (ej. dron acompañante, arma viviente, montura) sin copiar y pegar decenas de huesos en cada personaje.
+
+<Aside type="caution" title="Aviso de rendimiento en el Editor sobre Clipping y Blend Modes">
+Cambiar de `Blend Mode` entre slots consecutivos o usar `Clipping Attachments` rompe el *batching* de draw calls en la GPU del motor de juego. El editor de Animatron debería mostrar un **indicador de coste de Draw Calls en tiempo real** en el panel de *Draw Order* para educar al artista técnico mientras organiza las capas.
+</Aside>

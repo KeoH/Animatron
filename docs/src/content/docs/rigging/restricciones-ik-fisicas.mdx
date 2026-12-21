@@ -1,0 +1,74 @@
+---
+title: Cinemática Inversa (IK), Constraints y Físicas
+description: Sistemas procedurales de resolución de postura, seguimiento de curvas y simulación física secundaria en tiempo real.
+---
+
+import { Badge, Tabs, TabItem, Aside } from '@astrojs/starlight/components';
+
+Las **Restricciones (*Constraints*)** automatizan relaciones matemáticas entre huesos. Son esenciales para clavar los pies al suelo sin deslizamiento (*foot sliding*), crear riggings faciales 2.5D mediante joysticks virtuales, animar tentáculos sobre curvas y dotar de vida secundaria al pelo o la ropa sin poner cientos de fotogramas clave a mano.
+
+## Orden de Evaluación Determinista <Badge text="Fase 2" variant="note" />
+
+El esqueleto mantiene una **lista ordenada de Constraints**. El rigger puede reordenarlas manualmente (o ejecutar un *Auto-Sort* topológico), y cualquier propiedad numérica de una restricción (`mix`, `bendDirection`, `stretch`, `wind`, etc.) es **animable en la línea de tiempo**.
+
+---
+
+## 1. Cinemática Inversa (*IK Constraints*) <Badge text="Fase 2" variant="note" />
+
+Resuelve analíticamente la rotación de **1 hueso** (*Look-At* / apuntado directo) o una cadena de **2 huesos** (muslo + espinilla, hombro + antebrazo) para que la punta del último hueso alcance un hueso objetivo (`target`).
+
+- **Dirección de flexión (`bendDirection`):** Positiva (`+1`), negativa (`-1`) para invertir codos/rodillas en pleno salto o giro de personaje.
+- **Mezcla FK ↔ IK (`mix` de `0.0` a `1.0`):** Permite alternar suavemente entre cinemática directa (braceo libre al correr) y cinemática inversa (apoyar las manos sobre una pared o sostener un rifle con ambas manos).
+- **Compresión y Estiramiento (`compress` / `stretch`):**
+  - `compress`: Encoge proporcionalmente los huesos cuando el objetivo se acerca más que la diferencia de longitudes.
+  - `stretch`: Estira los huesos cuando el objetivo supera el alcance máximo de la extremidad (clave para estilo *cartoon* elástico).
+  - `uniform`: Decide si al estirar el hueso también se adelgaza o engrosa su eje perpendicular (conservación de volumen opcional <Badge text="Fase 3 / Pro" variant="tip" />).
+- **Suavizado de hiperextensión (`softness`):** Amortigua el brusco "chasquido" (*IK pop*) cuando la pierna o brazo pasa de estar doblado a completamente recto (`180°`).
+
+---
+
+## 2. Restricciones de Transformación (*Transform Constraints*) <Badge text="Fase 2" variant="note" />
+
+Copian total o parcialmente la traslación, rotación, escala o sesgado de un hueso objetivo hacia uno o más huesos restringidos, en espacio **Local** o **Mundial**, de forma **Absoluta** o **Relativa** (sumando offsets y límites mínimos/máximos).
+
+**Usos estrella en producción:**
+- **Joysticks Faciales 2.5D:** Un único hueso controlador `head_ctrl` mueve en sentido opuesto las orejas (paralaje trasero `-30%`) y en sentido directo la nariz, ojos y boca (`+50%`), creando una rotación tridimensional de cabeza al arrastrar un solo control.
+- **Emparentamiento Dinámico (*Dynamic Parenting*):** Una espada que en el fotograma 0 sigue a la funda en la espalda (`mix_sheath = 1, mix_hand = 0`) y en el fotograma 10 pasa a la mano derecha (`mix_sheath = 0, mix_hand = 1`) sin duplicar slots.
+
+---
+
+## 3. Restricciones de Trayectoria (*Path Constraints*) <Badge text="Fase 3 / Pro" variant="tip" />
+
+Vinculan una cadena de `N` huesos a lo largo de un `Path Attachment` (curva spline Bézier abierta o cerrada):
+
+- **Modos de posición:** `Fixed` (distancia en unidades/píxeles) o `Percent` (`0%` a `100%` de la longitud de la curva).
+- **Modos de espaciado:** `Length` (usa la longitud de cada hueso), `Fixed`, `Percent` o `Proportional` (estira toda la cadena para cubrir la curva entera).
+- **Modos de rotación:** `Tangent` (cada hueso sigue la tangente de la curva), `Chain` (conecta punta con cola como eslabones rígidos de una cadena metálica) o `ChainScale` (conecta y escala cada hueso para no dejar huecos en curvas cerradas).
+
+**Usos estrella:** Tentáculos sinuosos, látigos, serpientes, orugas de tanque (animando `position` en bucle de `0%` a `100%`), lianas y textos curvados.
+
+---
+
+## 4. Restricciones de Física (*Physics Constraints*) <Badge text="Fase 3 / Pro" variant="tip" />
+
+Siguiendo la revolución que supuso la física integrada en Spine 4.2, **Animatron** debe ofrecer simulación física ligera por hueso basada en **osciladores armónicos amortiguados / péndulos 2D**:
+
+<Tabs>
+  <TabItem label="Propiedades Simuladas">
+    - **Canales afectados:** `x`, `y`, `rotate`, `scaleX`, `shearX` (con pesos independientes; por ejemplo, solo rotar un mechón de pelo o también estirarlo en `scaleX` para pechos/gelatina/slimes).
+    - **Inercia (`inertia`):**Cuánto reacciona el hueso a la aceleración brusca de sus huesos padres o del personaje en el mundo.
+    - **Fuerza de restauración / Rigidez (`strength`):** Qué tan rápido intenta volver a su pose animada original (resorte).
+    - **Amortiguación (`damping`):** Rozamiento (`0` oscila indefinidamente, `1` frena crítico sin rebotes excesivos).
+    - **Masa inversa, Gravedad (`gravity`) y Viento (`wind`):** Fuerzas globales o locales con opción de turbulencia sinusoidal suave para capas al viento incluso cuando el personaje está en `Idle`.
+    - **Límites angulares/espaciales:** Evitan que el pelo atraviese la cara o el cuello hacia dentro.
+  </TabItem>
+  <TabItem label="Modos en Editor vs Runtime">
+    - **Simulación determinista a paso fijo (ej. `60 Hz` interno con interpolación):** Garantiza que la física se comporte idéntica en monitores de `60 Hz`, `144 Hz` o `240 Hz`.
+    - **Modo Loop Seamless / Pre-warm en el Editor:** Al previsualizar o exportar un spritesheet de una animación en bucle (`Run` o `Idle`), el editor pre-calienta `N` ciclos de física o hornea (*Bake Physics to Keyframes*) para que el último fotograma conecte sin saltos con el primero.
+    - **Traslación de Mundo en Runtime:** El runtime expone `skeleton.physicsTranslate(dx, dy)` para que cuando el jugador mueva al personaje en Godot/Unity, la capa y el pelo reaccionen automáticamente a la velocidad real de salto y caída del gameplay.
+  </TabItem>
+</Tabs>
+
+<Aside type="note" title="Horneado de restricciones (Bake to Keyframes)">
+Cualquier restricción (IK, Transform, Path o Physics) debe contar con una acción **"Bake to Keyframes"** en el editor, útil para retoques manuales posteriores o para exportar hacia formatos simplificados que solo soporten transformaciones TRS puras.
+</Aside>

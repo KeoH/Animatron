@@ -1,0 +1,92 @@
+---
+title: Estructura del Monorepo y Formato en Disco
+description: Organización de paquetes pnpm + Cargo Workspace y estructura abierta de proyecto orientada a Git.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+El repositorio de **Animatron** combina un **Cargo Workspace** (para todos los crates en Rust, incluido el backend de Tauri y el compilado WASM) con **pnpm Workspaces** (para el editor Angular 22, el paquete puente WASM, el runtime Web y este sitio de documentación en Astro).
+
+## Grafo de Paquetes del Monorepo
+
+```mermaid
+flowchart TD
+    subgraph Cargo["Cargo Workspace (Rust 1.99+)"]
+        Core["crates/animatron-core (Matemáticas, Poses, Curvas)"]
+        EditorCore["crates/animatron-editor-core (Estado, Commands, Undo/Redo)"]
+        IO["crates/animatron-io (Persistencia Git, Watcher, Atlas)"]
+        TauriSrc["apps/editor/src-tauri (Host Nativo Tauri v2)"]
+
+        Core --> EditorCore
+        Core --> IO
+        IO --> TauriSrc
+    end
+
+    subgraph Pnpm["pnpm Workspace (TypeScript / Web)"]
+        WasmBridge["packages/wasm-bridge (Salida wasm-pack)"]
+        AngularApp["apps/editor (Angular 22 Zoneless + WebGL2 + CDK)"]
+        WebRuntime["runtimes/web (@animatron/web Player)"]
+        AstroDocs["docs/ (Astro + Starlight)"]
+
+        WasmBridge --> AngularApp
+        WasmBridge --> WebRuntime
+    end
+
+    EditorCore == "Compila a WASM" ==> WasmBridge
+    TauriSrc <-->|"IPC + Protocolo Assets"| AngularApp
+```
+
+---
+
+## Estructura de un Proyecto de Usuario en Disco
+
+Cuando un animador crea o guarda un personaje, Animatron persiste una **carpeta abierta y determinista** pensada desde la base para convivir dentro del repositorio Git de un videojuego:
+
+```mermaid
+flowchart LR
+    RootDir["hero-character/ (Carpeta de Proyecto)"]
+
+    RootDir --> Manifest["project.animproj (Esqueleto, Slots y Skins)"]
+    RootDir --> AnimDir["animations/ (Archivos independientes)"]
+    RootDir --> ImgDir["images/ (Carpeta vigilada por notify)"]
+
+    AnimDir --> Idle["idle.json"]
+    AnimDir --> Run["run.json"]
+    AnimDir --> Attack["attack_slash.json"]
+
+    ImgDir --> Torso["torso.png"]
+    ImgDir --> Head["head_neutral.png"]
+    ImgDir --> Sword["sword_iron.png"]
+```
+
+### Reglas de Determinismo para `git diff` Limpios
+1. **Orden canónico de claves:** Uso de `BTreeMap` o structs con orden fijo en `serde` para que re-guardar un archivo sin cambios produzca un hash SHA-256 idéntico byte a byte.
+2. **Redondeo numérico controlado:** Coordenadas y tiempos serializados con redondeo limpio (`4` decimales significativos) evitando basura en coma flotante como `12.000000000000002`.
+3. **Carga directa de texturas sin penalización IPC:** Tauri expone los archivos de `images/` al contexto WebGL2 mediante el protocolo seguro de assets locales (`asset://` / `convertFileSrc`), decodificándolos directamente en GPU con `createImageBitmap`.
+
+---
+
+## Disposición de Paneles en Angular 22 (*Split Layouts*)
+
+Para el MVP, la ventana principal utiliza **paneles divisibles redimensionables (*Split Panes*)** con conmutación instantánea (`Tab`) entre `Setup` y `Animate`:
+
+```mermaid
+flowchart LR
+    subgraph LayoutSetup["Modo Setup (Rigging)"]
+        direction LR
+        S_Left["Izquierda: Árbol Jerárquico y Skins"] --- S_Center["Centro: Viewport WebGL2 + Gizmos TRS"] --- S_Right["Derecha: Inspector y Herencia"]
+    end
+
+    subgraph LayoutAnimate["Modo Animate (Animación)"]
+        direction TB
+        TopRow["Fila Superior: Árbol | Viewport WebGL2 + Onion Skin | Inspector"]
+        BottomRow["Panel Inferior: Dopesheet Híbrida / Graph Editor (Canvas2D)"]
+        TopRow --- BottomRow
+    end
+
+    LayoutSetup <-->|"Conmutador Setup / Animate"| LayoutAnimate
+```
+
+<Aside type="note" title="Evolución futura de paneles">
+Encapsular cada panel como un componente Angular autónomo alimentado por `EditorStore` (Signals) permitirá migrar en la **Fase 2** hacia un gestor de pestañas flotantes y soporte multi-monitor sin reescribir la lógica interna de ningún panel.
+</Aside>

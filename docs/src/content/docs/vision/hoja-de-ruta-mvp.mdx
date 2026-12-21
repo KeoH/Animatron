@@ -1,0 +1,64 @@
+---
+title: Prioridades y Hoja de Ruta (MVP)
+description: Clasificación de todas las funcionalidades de Animatron en tres fases incrementales de desarrollo.
+---
+
+import { Badge, Steps, Aside } from '@astrojs/starlight/components';
+
+Construir un editor de animación esquelética completo desde cero requiere dividir el alcance con rigor. A lo largo de toda esta documentación cada característica lleva una insignia que indica su fase objetivo:
+
+- <Badge text="MVP" variant="success" /> **Fase 1 — Núcleo Esencial (Cutout Rigging & Animación Base):** El conjunto mínimo para riggear un personaje por piezas, animarlo con curvas suaves, exportarlo y reproducirlo en un motor de juego real.
+- <Badge text="Fase 2" variant="note" /> **Fase 2 — Producción Profesional (Mallas, IK, Skins y Atlas):** Capacidades que elevan la herramienta al estándar comercial para estudios indie y AA.
+- <Badge text="Fase 3 / Pro" variant="tip" /> **Fase 3 — Avanzado y Ecosistema (Físicas, Audio, Sub-entidades y Flujos Complejos):** Diferenciadores de vanguardia y automatizaciones de alto nivel.
+
+---
+
+## Plan Incremental en 3 Fases
+
+<Steps>
+
+1. **Fase 1: MVP Funcional (*Cutout 2D Completo*)** <Badge text="MVP" variant="success" />
+
+   El objetivo de esta fase es cerrar el ciclo de extremo a extremo (*End-to-End*): importar PNGs, crear esqueleto, animar y mover el personaje dentro de un motor (ej. Godot o Web/PixiJS).
+
+   - **Rigging:** Árbol de huesos (traslación, rotación, escala), separación `Setup` / `Animate`, `Slots` con orden de dibujo (*Draw Order*) y adjuntos de región (`Region Attachment` / Sprites con pivote).
+   - **Animación:** *Dopesheet* con fotogramas clave por canal, interpolación *Stepped*, *Linear* y *Bézier* básica, reproducción en bucle, *Auto-key* y *Onion Skinning* básico.
+   - **Editor:** Viewport 2D acelerado, gizmos de Mover/Rotar/Escalar, Árbol de jerarquía, Inspector numérico y pila `Undo/Redo` basada en comandos.
+   - **Exportación y Runtime:** Guardado de proyecto y exportación JSON `.animatron.json` + exportador a secuencia PNG/Spritesheet + Runtime de referencia inicial.
+
+2. **Fase 2: Estándar de la Industria (*Meshes, IK, Blending & Skins*)** <Badge text="Fase 2" variant="note" />
+
+   Convierte Animatron en una alternativa real a Spine Essential/Pro y Spriter Pro.
+
+   - **Deformación:** Mallas poligonales 2D (`Mesh Attachments`), triangulación automática de contornos, *Weight Painting* multi-hueso y *FFD* (deformación de vértices por keyframe).
+   - **Restricciones:** Cinemática Inversa (**IK** de 1 y 2 huesos) y *Transform Constraints*.
+   - **Animación avanzada:** *Graph Editor* completo con curvas separadas X/Y, previsualización de mezcla multicapa (*Multi-track Blending*), eventos con parámetros, y cajas de colisión (*Hitboxes/Hurtboxes*) + sockets de acción.
+   - **Assets:** Sistema de **Skins combinables** (*Mix-and-Match*), empaquetador integrado de **Texture Atlas** y exportación en formato **Binario compacto**.
+   - **Importadores:** Scripts/importación directa desde archivos `.psd`, `.kra` y `.aseprite`.
+
+3. **Fase 3: Potencia Avanzada (*Físicas, Paths, Sub-entidades y Audio*)** <Badge text="Fase 3 / Pro" variant="tip" />
+
+   Herramientas que multiplican la productividad del animador y reducen el trabajo manual repetitivo.
+
+   - **Físicas en tiempo real:** *Physics Constraints* (inercia, péndulo, gravedad, viento) para pelo, capas, colas y accesorios tanto en el editor como en los runtimes.
+   - **Caminos y Máscaras:** *Path Constraints* (cadenas de huesos siguiendo curvas spline) y *Clipping Attachments* (máscaras poligonales animables).
+   - **Modularidad:** *Sub-entidades* anidadas estilo Spriter, *Tint Black* (tintado bicolor) y soporte de *Normal Maps* en el viewport con luces de prueba 2D.
+   - **Multimedia:** Pistas de **Audio con waveform** para *lip-sync* y efectos sonoros, exportación de vídeo (WebM/MP4) con *motion blur*, e interfaz de plugins/scripting.
+
+</Steps>
+
+---
+
+## Resumen Cuantitativo del Catálogo
+
+| Área Funcional | Funcionalidades MVP | Funcionalidades Fase 2 | Funcionalidades Fase 3 / Pro |
+| :--- | :---: | :---: | :---: |
+| **1. Rigging y Esqueleto** | Jerarquía de huesos, Slots, Sprites, Draw Order | Mallas 2D, Pesos, FFD, IK 1/2 huesos, Bounding Boxes, Puntos | Path Constraints, Physics Constraints, Clipping Masks, Sub-entidades |
+| **2. Sistema de Animación** | Setup/Animate, Dopesheet, Stepped/Linear/Bézier, Onion Skin | Graph Editor X/Y, Multi-track Preview, Eventos, Tags de estado | Pistas Aditivas, Motion Paths editables en viewport, Ghosting de mallas |
+| **3. Skins y Assets** | Hot-reload de PNGs, Skin simple | Skins Mix-and-Match, Texture Packer rectangular, Importador PSD/Aseprite | Empaquetado poligonal, Tint Black, Normal Maps + Luz 2D |
+| **4. Editor y UX** | Viewport GPU, Gizmos TRS, Undo/Redo, Atajos | Pose Tool (IK arrastre directo), Filtros de árbol, Reglas y guías | Audio Waveform & Scrubbing, Vídeo de referencia, Sistema de Plugins |
+| **5. Exportación y Runtimes** | JSON abierto, PNG Sequence / Spritesheet, 1 Runtime core | Formato Binario, Runtimes Godot / Unity / Web | Runtimes Unreal / Bevy / C++, Vídeo MP4/WebM con supersampling |
+
+<Aside type="note" title="Principio de diseño del modelo de datos">
+Aunque las mallas, restricciones IK y skins combinables se implementen en la **Fase 2**, el **esquema de datos del proyecto y del exportador JSON** debe contemplar sus estructuras desde la **Fase 1** para evitar migraciones destructivas en archivos de proyectos tempranos.
+</Aside>

@@ -1,0 +1,335 @@
+<div class="flex flex-col h-full w-full bg-[var(--bg-app)] text-[var(--text-primary)]">
+  <!-- Barra superior unificada estilo Spritarium & Celari -->
+  <app-topbar
+    [workspaceMode]="workspaceMode()"
+    [idleDemo]="idleDemo()"
+    [showBones]="showBones()"
+    [showLabels]="showLabels()"
+    [pixelArtMode]="pixelArtMode()"
+    [showLeftPanel]="showLeftPanel()"
+    [showRightPanel]="showRightPanel()"
+    [showDopesheet]="showDopesheet()"
+    [engineReady]="engine.ready()"
+    [tauriHostStatus]="tauriHostStatus()"
+    [hasSelectedBone]="engine.projection().selectedBone !== null"
+    (modeChange)="setMode($event)"
+    (toggleIdleDemo)="toggleIdleDemo()"
+    (resetPose)="resetPose()"
+    (selectRootBone)="selectRootBone()"
+    (clearSelection)="clearSelection()"
+    (toggleShowBones)="showBones.update(v => !v)"
+    (toggleShowLabels)="showLabels.update(v => !v)"
+    (togglePixelArtMode)="pixelArtMode.update(v => !v)"
+    (fitView)="fitView()"
+    (toggleLeftPanel)="showLeftPanel.update(v => !v)"
+    (toggleRightPanel)="showRightPanel.update(v => !v)"
+    (toggleDopesheet)="showDopesheet.update(v => !v)"
+    (openShortcuts)="openShortcuts()"
+    (openAbout)="openAbout()"
+  />
+
+  <!-- Cuerpo principal con Split Panes redimensionables -->
+  <div class="flex min-h-0 flex-1 overflow-hidden">
+    @if (showLeftPanel()) {
+      <!-- Panel Izquierdo: Árbol de Huesos & Draw Order -->
+      <aside
+        class="flex shrink-0 flex-col border-r border-[var(--border-subtle)] bg-[var(--bg-panel)]"
+        [style.width.px]="leftWidth()"
+      >
+        <div class="flex border-b border-[var(--border-subtle)] bg-[var(--bg-app)] p-1 gap-1">
+          <button
+            type="button"
+            class="flex-1 rounded py-1 text-[11px] font-medium transition-colors"
+            [class.bg-[var(--bg-surface)]]="leftTab() === 'bones'"
+            [class.text-[var(--text-primary)]]="leftTab() === 'bones'"
+            [class.text-[var(--text-secondary)]]="leftTab() !== 'bones'"
+            (click)="leftTab.set('bones')"
+          >
+            Huesos ({{ engine.projection().bones.length }})
+          </button>
+          <button
+            type="button"
+            class="flex-1 rounded py-1 text-[11px] font-medium transition-colors"
+            [class.bg-[var(--bg-surface)]]="leftTab() === 'drawOrder'"
+            [class.text-[var(--text-primary)]]="leftTab() === 'drawOrder'"
+            [class.text-[var(--text-secondary)]]="leftTab() !== 'drawOrder'"
+            (click)="leftTab.set('drawOrder')"
+          >
+            Draw Order ({{ engine.projection().drawOrder.length }})
+          </button>
+        </div>
+
+        <div class="studio-scroll flex-1 overflow-y-auto p-1.5 font-mono text-[11px] space-y-0.5">
+          @if (leftTab() === 'bones') {
+            @for (bone of engine.projection().bones; track bone.index) {
+              <button
+                type="button"
+                class="flex w-full items-center justify-between rounded px-2 py-1 text-left transition-colors hover:bg-[var(--bg-surface-hover)]"
+                [class.bg-[var(--accent-dim)]]="engine.projection().selectedBone === bone.index"
+                [class.text-white]="engine.projection().selectedBone === bone.index"
+                [style.padding-left.px]="8 + bone.depth * 14"
+                (click)="engine.selectBone(bone.index)"
+              >
+                <span class="flex items-center gap-1.5 truncate">
+                  <span
+                    class="inline-block h-2 w-2 shrink-0 rounded-full"
+                    [style.background-color]="boneDotColor(bone.color)"
+                  ></span>
+                  <span class="truncate">{{ bone.name }}</span>
+                </span>
+                @if (bone.inherit !== 'normal') {
+                  <span class="ml-1 shrink-0 rounded bg-[var(--bg-surface)] px-1 text-[9px] text-[var(--amber)]">
+                    {{ bone.inherit }}
+                  </span>
+                }
+              </button>
+            }
+          } @else {
+            @for (slot of engine.projection().drawOrder; track slot.index) {
+              <div
+                class="flex items-center justify-between rounded px-2 py-1 text-[#c6ccd8] hover:bg-[var(--bg-surface-hover)]"
+              >
+                <span class="truncate">{{ slot.name }}</span>
+                <span
+                  class="ml-1 shrink-0 rounded px-1 text-[9px]"
+                  [class.bg-[var(--info-dim)]]="slot.blendMode === 'additive'"
+                  [class.text-[var(--info)]]="slot.blendMode === 'additive'"
+                  [class.bg-[var(--bg-surface)]]="slot.blendMode !== 'additive'"
+                  [class.text-[var(--text-secondary)]]="slot.blendMode !== 'additive'"
+                >
+                  {{ slot.blendMode }}
+                </span>
+              </div>
+            }
+          }
+        </div>
+      </aside>
+
+      <!-- Divisor Izquierdo -->
+      <div
+        class="w-1 shrink-0 cursor-col-resize bg-transparent hover:bg-[var(--accent)]/60 transition-colors"
+        (pointerdown)="startResize('left', $event)"
+      ></div>
+    }
+
+    <!-- Centro: Viewport WebGL2 + Overlay Vectorial -->
+    <main class="relative flex min-w-0 flex-1 flex-col">
+      <app-webgl2-viewport
+        [idleDemo]="idleDemo()"
+        [(showBones)]="showBones"
+        [(showLabels)]="showLabels"
+        [(pixelArtMode)]="pixelArtMode"
+        class="flex-1 min-h-0"
+      />
+    </main>
+
+    @if (showRightPanel()) {
+      <!-- Divisor Derecho -->
+      <div
+        class="w-1 shrink-0 cursor-col-resize bg-transparent hover:bg-[var(--accent)]/60 transition-colors"
+        (pointerdown)="startResize('right', $event)"
+      ></div>
+
+      <!-- Panel Derecho: Inspector Contextual -->
+      <aside
+        class="flex shrink-0 flex-col border-l border-[var(--border-subtle)] bg-[var(--bg-panel)]"
+        [style.width.px]="rightWidth()"
+      >
+        <div class="border-b border-[var(--border-subtle)] px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
+          Inspector
+        </div>
+
+        <div class="studio-scroll flex-1 space-y-3 overflow-y-auto p-3">
+          @if (engine.error()) {
+            <div class="rounded border border-red-500/40 bg-red-500/10 p-2 text-red-300">
+              Error WASM: {{ engine.error() }}
+            </div>
+          } @else if (engine.selectedBoneData(); as bone) {
+            <div class="flex items-center justify-between border-b border-[var(--border-subtle)] pb-2">
+              <div class="flex items-center gap-2">
+                <span
+                  class="h-2.5 w-2.5 rounded-full"
+                  [style.background-color]="boneDotColor(bone.color)"
+                ></span>
+                <span class="font-mono text-[12px] font-semibold text-white">{{ bone.name }}</span>
+              </div>
+              <span class="font-mono text-[10px] text-[var(--text-secondary)]">L={{ bone.length }}px</span>
+            </div>
+
+            <!-- Transformación local TRS -->
+            <div class="space-y-2">
+              <div class="grid grid-cols-2 gap-2">
+                <label class="space-y-0.5">
+                  <span class="text-[10px] text-[var(--text-secondary)]">Posición X</span>
+                  <input
+                    type="number"
+                    step="1"
+                    [value]="bone.x.toFixed(1)"
+                    (change)="updateBoneField(bone, 'x', $event)"
+                    class="h-6 w-full rounded border border-[var(--border-subtle)] bg-[var(--bg-input)] px-2 font-mono text-[11px] text-[var(--text-primary)]"
+                  />
+                </label>
+                <label class="space-y-0.5">
+                  <span class="text-[10px] text-[var(--text-secondary)]">Posición Y</span>
+                  <input
+                    type="number"
+                    step="1"
+                    [value]="bone.y.toFixed(1)"
+                    (change)="updateBoneField(bone, 'y', $event)"
+                    class="h-6 w-full rounded border border-[var(--border-subtle)] bg-[var(--bg-input)] px-2 font-mono text-[11px] text-[var(--text-primary)]"
+                  />
+                </label>
+              </div>
+
+              <label class="block space-y-0.5">
+                <div class="flex justify-between text-[10px] text-[var(--text-secondary)]">
+                  <span>Rotación (CCW)</span>
+                  <span class="font-mono text-[var(--text-primary)]">{{ bone.rotation.toFixed(1) }}°</span>
+                </div>
+                <input
+                  type="range"
+                  min="-180"
+                  max="180"
+                  step="0.5"
+                  [value]="bone.rotation"
+                  (input)="updateBoneField(bone, 'rotation', $event)"
+                  class="h-5 w-full cursor-pointer"
+                />
+              </label>
+
+              <div class="grid grid-cols-2 gap-2">
+                <label class="space-y-0.5">
+                  <span class="text-[10px] text-[var(--text-secondary)]">Escala X</span>
+                  <input
+                    type="number"
+                    step="0.05"
+                    [value]="bone.scaleX.toFixed(2)"
+                    (change)="updateBoneField(bone, 'scaleX', $event)"
+                    class="h-6 w-full rounded border border-[var(--border-subtle)] bg-[var(--bg-input)] px-2 font-mono text-[11px] text-[var(--text-primary)]"
+                  />
+                </label>
+                <label class="space-y-0.5">
+                  <span class="text-[10px] text-[var(--text-secondary)]">Escala Y</span>
+                  <input
+                    type="number"
+                    step="0.05"
+                    [value]="bone.scaleY.toFixed(2)"
+                    (change)="updateBoneField(bone, 'scaleY', $event)"
+                    class="h-6 w-full rounded border border-[var(--border-subtle)] bg-[var(--bg-input)] px-2 font-mono text-[11px] text-[var(--text-primary)]"
+                  />
+                </label>
+              </div>
+
+              <label class="block space-y-1 pt-1">
+                <span class="text-[10px] text-[var(--text-secondary)]">Herencia de Transformación</span>
+                <select
+                  [value]="inheritCodeOf(bone)"
+                  (change)="updateBoneInherit(bone, $event)"
+                  class="h-6 w-full rounded border border-[var(--border-subtle)] bg-[var(--bg-input)] px-2 text-[11px] text-[var(--text-primary)]"
+                >
+                  @for (opt of inheritOptions; track opt.code) {
+                    <option [value]="opt.code">{{ opt.label }}</option>
+                  }
+                </select>
+              </label>
+            </div>
+          } @else {
+            <div class="rounded border border-dashed border-[var(--border-subtle)] p-4 text-center text-[var(--text-secondary)]">
+              Haz clic sobre un hueso en el viewport o en el árbol para inspeccionarlo.
+            </div>
+          }
+        </div>
+      </aside>
+    }
+  </div>
+
+  <!-- Panel Inferior: Dopesheet -->
+  @if (showDopesheet()) {
+    <section
+      class="flex h-44 shrink-0 flex-col border-t border-[var(--border-subtle)] bg-[var(--bg-panel)]"
+    >
+      <div class="flex items-center justify-between border-b border-[var(--border-subtle)] px-3 py-1 text-[11px] text-[var(--text-secondary)]">
+        <span class="font-semibold uppercase tracking-wider">Dopesheet / Graph Editor</span>
+        <span class="font-mono">60 FPS • Preparado para Hitos M4–M5</span>
+      </div>
+      <div class="flex flex-1 items-center justify-center text-[var(--text-secondary)]">
+        Línea de tiempo híbrida DOM + Canvas2D (próximo hito M4)
+      </div>
+    </section>
+  }
+
+  <!-- Modal nativo: Atajos de teclado -->
+  <dialog
+    #shortcutsDialog
+    class="studio-dialog"
+    aria-labelledby="shortcuts-title"
+    (click)="onDialogBackdropClick($event, shortcutsDialog)"
+  >
+    <div class="flex items-center justify-between border-b border-[var(--border-subtle)] px-4 py-3">
+      <h2 id="shortcuts-title" class="text-[13px] font-semibold text-[var(--text-primary)]">
+        Atajos de teclado
+      </h2>
+      <button
+        type="button"
+        class="rounded px-2 py-0.5 text-[12px] text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] hover:text-white"
+        aria-label="Cerrar atajos de teclado"
+        (click)="closeDialog(shortcutsDialog)"
+      >
+        ✕
+      </button>
+    </div>
+    <div class="grid grid-cols-[1fr_auto] gap-x-6 gap-y-2 p-4 text-[12px]">
+      <span class="text-[var(--text-secondary)]">Modo Setup</span>
+      <kbd class="rounded border border-[var(--border-subtle)] bg-[var(--bg-input)] px-1.5 py-0.5 font-mono text-[11px]">1</kbd>
+      <span class="text-[var(--text-secondary)]">Modo Animate</span>
+      <kbd class="rounded border border-[var(--border-subtle)] bg-[var(--bg-input)] px-1.5 py-0.5 font-mono text-[11px]">2</kbd>
+      <span class="text-[var(--text-secondary)]">Restablecer pose</span>
+      <kbd class="rounded border border-[var(--border-subtle)] bg-[var(--bg-input)] px-1.5 py-0.5 font-mono text-[11px]">R</kbd>
+      <span class="text-[var(--text-secondary)]">Encuadrar personaje</span>
+      <kbd class="rounded border border-[var(--border-subtle)] bg-[var(--bg-input)] px-1.5 py-0.5 font-mono text-[11px]">F</kbd>
+      <span class="text-[var(--text-secondary)]">Pan viewport</span>
+      <kbd class="rounded border border-[var(--border-subtle)] bg-[var(--bg-input)] px-1.5 py-0.5 font-mono text-[11px]">Espacio / Rueda</kbd>
+      <span class="text-[var(--text-secondary)]">Deseleccionar hueso</span>
+      <kbd class="rounded border border-[var(--border-subtle)] bg-[var(--bg-input)] px-1.5 py-0.5 font-mono text-[11px]">Esc</kbd>
+      <span class="text-[var(--text-secondary)]">Mostrar atajos</span>
+      <kbd class="rounded border border-[var(--border-subtle)] bg-[var(--bg-input)] px-1.5 py-0.5 font-mono text-[11px]">?</kbd>
+      <span class="text-[var(--text-secondary)]">Salir (escritorio)</span>
+      <kbd class="rounded border border-[var(--border-subtle)] bg-[var(--bg-input)] px-1.5 py-0.5 font-mono text-[11px]">Ctrl+Q</kbd>
+    </div>
+  </dialog>
+
+  <!-- Modal nativo: Acerca de Animatron -->
+  <dialog
+    #aboutDialog
+    class="studio-dialog"
+    aria-labelledby="about-title"
+    (click)="onDialogBackdropClick($event, aboutDialog)"
+  >
+    <div class="flex items-center justify-between border-b border-[var(--border-subtle)] px-4 py-3">
+      <h2 id="about-title" class="text-[13px] font-semibold text-[var(--text-primary)]">
+        Acerca de Animatron
+      </h2>
+      <button
+        type="button"
+        class="rounded px-2 py-0.5 text-[12px] text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] hover:text-white"
+        aria-label="Cerrar Acerca de Animatron"
+        (click)="closeDialog(aboutDialog)"
+      >
+        ✕
+      </button>
+    </div>
+    <div class="flex flex-col items-center gap-3 p-6 text-center">
+      <img src="icon.svg" alt="Animatron" width="64" height="64" class="rounded-xl" />
+      <div>
+        <div class="text-[16px] font-semibold tracking-wide text-[var(--text-primary)]">Animatron</div>
+        <div class="text-[12px] text-[var(--text-secondary)]">2D Skeletal Animation Editor</div>
+      </div>
+      <div class="rounded-full border border-[var(--info-border)] bg-[var(--info-dim)] px-3 py-0.5 font-mono text-[11px] text-[var(--info)]">
+        v0.1.0 • {{ tauriHostStatus() }}
+      </div>
+      <p class="max-w-sm text-[11.5px] leading-relaxed text-[var(--text-secondary)]">
+        Parte de la suite creativa junto a Spritarium y Celari. Motor esquelético en Rust + WebAssembly con interfaz Angular y escritorio Tauri v2.
+      </p>
+    </div>
+  </dialog>
+</div>

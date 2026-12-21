@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#181F2E"/>
+      <stop offset="55%" stop-color="#0F141F"/>
+      <stop offset="100%" stop-color="#090C12"/>
+    </linearGradient>
+    <linearGradient id="boneGrad" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#818CF8"/>
+      <stop offset="50%" stop-color="#6366F1"/>
+      <stop offset="100%" stop-color="#22D3EE"/>
+    </linearGradient>
+    <linearGradient id="boneGradRight" x1="100%" y1="100%" x2="0%" y2="0%">
+      <stop offset="0%" stop-color="#22D3EE"/>
+      <stop offset="55%" stop-color="#6366F1"/>
+      <stop offset="100%" stop-color="#818CF8"/>
+    </linearGradient>
+    <radialGradient id="glowGrad" cx="50%" cy="46%" r="48%">
+      <stop offset="0%" stop-color="#6366F1" stop-opacity="0.34"/>
+      <stop offset="55%" stop-color="#22D3EE" stop-opacity="0.10"/>
+      <stop offset="100%" stop-color="#22D3EE" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <!-- Modern squircle background (unified with Spritarium obsidian frame) -->
+  <rect x="12" y="12" width="232" height="232" rx="52" fill="url(#bgGrad)" stroke="#2A344B" stroke-width="4"/>
+
+  <!-- Subtle inner ambient glow -->
+  <circle cx="128" cy="122" r="96" fill="url(#glowGrad)"/>
+
+  <!-- Subtle motion arc / rigging trajectory -->
+  <path
+    d="M 58 176 Q 128 198 198 176"
+    fill="none"
+    stroke="#6366F1"
+    stroke-opacity="0.38"
+    stroke-width="3"
+    stroke-dasharray="7 6"
+    stroke-linecap="round"
+  />
+
+  <!-- Stylized skeletal bone crossbar of the "A" -->
+  <line x1="88" y1="150" x2="168" y2="150" stroke="#22D3EE" stroke-opacity="0.85" stroke-width="10" stroke-linecap="round"/>
+
+  <!-- Left bone leg (Base -> Apex) -->
+  <polygon
+    points="68,188 94,126 128,58 122,126"
+    fill="url(#boneGrad)"
+    stroke="#E6EDF3"
+    stroke-opacity="0.92"
+    stroke-width="4"
+    stroke-linejoin="round"
+  />
+
+  <!-- Right bone leg (Base -> Apex) -->
+  <polygon
+    points="188,188 162,126 128,58 134,126"
+    fill="url(#boneGradRight)"
+    stroke="#E6EDF3"
+    stroke-opacity="0.92"
+    stroke-width="4"
+    stroke-linejoin="round"
+  />
+
+  <!-- Base pivot joints -->
+  <circle cx="68" cy="188" r="14" fill="#0F141F" stroke="#818CF8" stroke-width="6"/>
+  <circle cx="68" cy="188" r="4.5" fill="#E6EDF3"/>
+
+  <circle cx="188" cy="188" r="14" fill="#0F141F" stroke="#22D3EE" stroke-width="6"/>
+  <circle cx="188" cy="188" r="4.5" fill="#E6EDF3"/>
+
+  <!-- Crossbar amber keyframe diamond accent -->
+  <polygon
+    points="128,134 144,150 128,166 112,150"
+    fill="#F59E0B"
+    stroke="#FEF3C7"
+    stroke-width="3.5"
+    stroke-linejoin="round"
+  />
+
+  <!-- Apex joint -->
+  <circle cx="128" cy="58" r="13" fill="#0F141F" stroke="#E6EDF3" stroke-width="5"/>
+  <circle cx="128" cy="58" r="5" fill="#F59E0B"/>
+</svg>

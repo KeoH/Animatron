@@ -1,0 +1,24 @@
+# Rust / Cargo
+/target
+**/target
+**/*.rs.bk
+Cargo.lock
+
+# Node / pnpm / Angular / Astro
+node_modules/
+dist/
+.angular/
+.astro/
+coverage/
+coverage-rust/
+*.tsbuildinfo
+
+# Generated WASM bridge output
+packages/wasm-bridge/pkg/
+
+# IDE & OS
+.DS_Store
+Thumbs.db
+*.swp
+.idea/
+.vscode/settings.json

@@ -1,0 +1,61 @@
+---
+title: Jerarquía de Huesos y Transformaciones
+description: Estructura del árbol esquelético, propiedades espaciales y modos de herencia de transformación.
+---
+
+import { Badge, Aside } from '@astrojs/starlight/components';
+
+El esqueleto (*Skeleton*) es el grafo acíclico dirigido (árbol jerárquico) que gobierna todas las coordenadas espaciales del personaje. Todo esqueleto parte de un único hueso raíz (`root`) situado por defecto en el origen `(0, 0)` del personaje (habitualmente entre los pies para facilitar su posicionamiento en el suelo del motor de juego).
+
+## Propiedades Fundamentales de un Hueso <Badge text="MVP" variant="success" />
+
+Cada nodo hueso (`Bone`) almacena una **Pose Base (*Setup Pose*)** inmutable durante la reproducción y una **Pose Aplicada (*Animated Pose*)** calculada en cada fotograma:
+
+- **Identificador único y nombre semántico:** Ej. `hip`, `torso`, `arm_upper_L`, `hand_L`.
+- **Referencia al hueso padre (`parent`):** `null` únicamente para el hueso `root`.
+- **Longitud visual (`length`):** Valor mayor o igual a `0`. Un hueso de longitud `0` se representa como una cruceta o diana (ideal para objetivos IK, centros de gravedad o pivotes flotantes); un hueso con longitud `> 0` se dibuja como una lágrima/cuña orientada sobre su eje `+X` local.
+- **Transformación Local TRS + Shear:**
+  - `x`, `y`: Traslación local respecto al origen de su padre.
+  - `rotation`: Ángulo en grados en sentido antihorario (o configurable según sistema de coordenadas del motor).
+  - `scaleX`, `scaleY`: Escala local multiplicativa (admite valores negativos para volteos/espejos locales).
+  - `shearX`, `shearY` <Badge text="Fase 2" variant="note" />: Sesgado angular independiente de los ejes X e Y para lograr efectos *squash & stretch* expresivos sin deformar mallas.
+
+---
+
+## Modos de Herencia de Transformación (*Inherit Modes*) <Badge text="MVP" variant="success" />
+
+Uno de los problemas clásicos al animar en 2D ocurre cuando el animador escala el torso para simular la respiración y, sin quererlo, deforma proporcionalmente la cabeza o las manos rotadas provocando un sesgado indeseado (*non-uniform scale shearing*). Para evitarlo, cada hueso debe permitir configurar cómo hereda la matriz de su padre:
+
+| Modo de Herencia | Traslación | Rotación | Escala | Reflexión (Flip) | Caso de Uso Típico |
+| :--- | :---: | :---: | :---: | :---: | :--- |
+| **`Normal`** | Sí | Sí | Sí | Sí | Extremidades estándar (brazo → antebrazo → mano). |
+| **`OnlyTranslation`** | Sí | No | No | No | Objetivos flotantes o elementos que cuelgan siempre verticales inicialmente. |
+| **`NoRotationOrReflection`** | Sí | No | Sí | No | Barras de vida acopladas, sombras proyectadas en el suelo. |
+| **`NoScale`** | Sí | Sí | No | Sí | **Cabeza conectada a un torso que respira** (escala no uniforme en el padre sin deformar al hijo). |
+| **`NoScaleOrReflection`** | Sí | Sí | No | No | Insignias, texto o iconos acoplados a un personaje que no deben invertirse al girar el cuerpo. |
+
+---
+
+## Herramientas de Edición de Huesos en Modo Setup
+
+- **Creación por arrastre directo** <Badge text="MVP" variant="success" />: Hacer clic y arrastrar sobre el viewport crea el hueso con origen en el clic inicial, longitud igual a la distancia arrastrada y rotación apuntando al cursor.
+- **Asociación automática de imágenes al crear hueso** <Badge text="MVP" variant="success" />: Seleccionar uno o varios slots/sprites y arrastrar para crear un hueso los emparenta automáticamente a dicho hueso manteniendo su posición global intacta.
+- **Compensación de hijos e imágenes (*Bone Compensation*)** <Badge text="MVP" variant="success" />: Botones de bloqueo temporal que permiten **mover o reajustar el pivote de un hueso en modo Setup sin desplazar sus huesos hijos ni las imágenes adjuntas** (recalculando inversamente sus offsets locales).
+- **División de huesos (*Split Bone*)** <Badge text="Fase 2" variant="note" />: Subdividir un hueso largo en `N` segmentos iguales (muy útil para colas, látigos, capas o tentáculos antes de asignarles pesos o físicas).
+- **Espejado / Simetría de Rig (*Mirror / Duplicate Limb*)** <Badge text="Fase 2" variant="note" />: Duplicar una cadena jerárquica completa (ej. `leg_L_*` → `leg_R_*`) invirtiendo coordenadas X y renombrando sufijos automáticamente.
+- **Personalización visual en el editor** <Badge text="MVP" variant="success" />:
+  - Color RGBA por hueso o grupo (ej. azul para lado izquierdo, rojo para lado derecho, amarillo para controles centrales/IK).
+  - Iconos personalizados para huesos de longitud cero (cruz, círculo, rombo, huella de pie, mano, ojo).
+  - Estados de **Visibilidad** (ocultar huesos auxiliares sin desactivarlos) y **Bloqueo de selección** (evitar seleccionar huesos deformadores internos por error).
+
+<Aside type="caution" title="Invariante matemática importante">
+La evaluación del árbol de huesos debe hacerse siempre en orden topológico (de padres a hijos), intercalando las restricciones (*Constraints*) según su prioridad explícita en la lista de evaluación para garantizar que el resultado en el editor coincida bit a bit con cualquier runtime.
+</Aside>
+
+```mermaid
+flowchart LR
+    Setup["1. Setup Pose (Valores Base)"] --> Timelines["2. Canales de Animación (Deltas Activos)"]
+    Timelines --> Constraints["3. Lista Ordenada de Constraints (IK, Transform, Path, Physics)"]
+    Constraints --> WorldMat["4. Matrices Mundiales 2x3 (Orden Topológico Y-Up)"]
+    WorldMat --> Vertices["5. Buffer de Vértices (Regiones y Mallas)"]
+```

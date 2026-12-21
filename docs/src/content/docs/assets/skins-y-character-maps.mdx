@@ -1,0 +1,56 @@
+---
+title: Skins, Mix-and-Match y Character Maps
+description: Reutilización de esqueletos y animaciones entre múltiples personajes, armaduras modulares y variantes cromáticas.
+---
+
+import { Badge, Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+En casi cualquier videojuego (RPGs, *roguelikes*, *metroidvanias*, juegos de cartas o estrategia), decenas de enemigos, NPCs o equipamientos del jugador comparten la misma anatomía y animaciones pero lucen completamente distintos. El sistema de **Skins** resuelve esta necesidad desacoplando los nombres lógicos de los adjuntos respecto a los gráficos reales que se dibujan.
+
+## Arquitectura de *Skin Placeholders* <Badge text="MVP" variant="success" />
+
+En lugar de que un `Slot` apunte directamente al archivo `goblin_head.png`, el `Slot` contiene un **Skin Placeholder** (un hueco abstracto llamado, por ejemplo, `head_main`). Cada **Skin** es un diccionario `(slotIndex, placeholderName) → ConcreteAttachment`:
+
+- Skin `goblin`: `head_main` → `goblin/head.png`
+- Skin `orc_warrior`: `head_main` → `orc/head_scarred.png`
+- Skin `skeleton_knight`: `head_main` → `undead/skull_helmet.png`
+
+De esta forma, si una animación cambia `head_main` por `head_hurt` en el fotograma `5`, funciona automáticamente para el goblin, el orco y el esqueleto sin duplicar ni una sola clave de animación.
+
+---
+
+## Skins Combinables (*Mix-and-Match*) y *Character Maps* <Badge text="Fase 2" variant="note" />
+
+Un solo skin monolítico por personaje se queda corto cuando un jugador puede combinar `10` cascos × `15` pecheras × `20` armas × `8` peinados (`24.000` combinaciones posibles). Animatron debe combinar las **Skins apilables de Spine** con la ergonomía declarativa de los **Character Maps de Spriter**:
+
+<Tabs>
+  <TabItem label="Skins Apilables (Mix-and-Match)">
+    Las skins se organizan en carpetas temáticas (`hair/ponytail`, `armor/plate_gold`, `weapon/katana`, `legs/leather_boots`).
+    - **Vista Pinneada en el Editor (*Pinned Skins View*):** Permite marcar varias skins a la vez con una chincheta para ver cómo encaja el casco con el peinado y la armadura directamente en el viewport.
+    - **API en Runtime:** Crear una `CustomSkin` dinámica en memoria apilando `skin.addSkin(baseBody)`, `skin.addSkin(plateArmor)`, `skin.addSkin(katana)`.
+  </TabItem>
+  <TabItem label="Reglas de Ocultación (Character Maps)">
+    Un problema clásico al combinar piezas ocurre cuando un casco cerrado deja asomar las orejas o el flequillo del peinado base. Inspirado en los *Character Maps* de Spriter, cada Skin parcial puede declarar **Reglas de Supresión de Slots/Placeholders**:
+    - Ejemplo: La skin `helmet/full_iron` declara `suppress: ["hair_top", "ears"]`, ocultando automáticamente esos huecos al equiparse sin obligar al programador a escribir condicionales ad-hoc para cada casco.
+  </TabItem>
+</Tabs>
+
+---
+
+## Huesos y Constraints Específicos de Skin (*Skin Bones & Constraints*) <Badge text="Fase 2" variant="note" />
+
+¿Qué ocurre si la skin `mage_robe` tiene una capa larga con `4` huesos de física y la skin `cat_girl` tiene orejas y cola con huesos propios, pero el `soldier` básico no tiene ni capa ni cola?
+
+- **Asociación de Huesos y Constraints a Skins:** Un hueso o restricción (incluyendo físicas o IK) puede vincularse a una o varias skins concretas.
+- Cuando esa skin **no está activa**, esos huesos y restricciones quedan completamente **desactivados en el runtime** (coste de CPU = `0`) y ocultos en el viewport del editor para no saturar la pantalla con controles irrelevantes.
+
+---
+
+## Tintado de Dos Colores (*Tint Black* / Recoloración Dinámica) <Badge text="Fase 3 / Pro" variant="tip" />
+
+El tintado estándar multiplicativo (`color RGBA`) solo puede **oscurecer** píxeles blancos o grises; es incapaz de volver blanco un contorno negro o colorear zonas oscuras de un sprite.
+
+El modo **Tint Black** envía dos colores por vértice al shader (`lightColor` RGBA + `darkColor` RGB):
+- **Flasheo de impacto blanco puro (*Hit Flash*):** Al recibir daño, poner `lightColor = #FFFFFF` y `darkColor = #FFFFFF` ilumina el personaje entero de blanco sólido en 1 fotograma sin texturas adicionales ni shaders separados que rompan el *batching*.
+- **Siluetas y niebla atmosférica:** Fundir `lightColor` y `darkColor` al color de la niebla del fondo para personajes en planos lejanos.
+- **Variantes de enemigos gratuitas:** Cambiar el color de líneas oscuras y rellenos claros de un enemigo elemental (fuego, hielo, veneno) usando la misma textura en escala de grises.

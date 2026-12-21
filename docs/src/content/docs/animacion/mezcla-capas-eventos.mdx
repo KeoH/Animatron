@@ -1,0 +1,59 @@
+---
+title: Mezcla, Capas Aditivas y Eventos
+description: Previsualización multicapa de animaciones, transiciones dinámicas y metadatos de lógica de videojuego.
+---
+
+import { Badge, Aside } from '@astrojs/starlight/components';
+
+En un videojuego moderno, las animaciones rara vez se reproducen de forma aislada de principio a fin: se **interrumpen**, se **cruzan (*crossfade*)** y se **superponen por pistas (*tracks*)**. El editor debe permitir probar y afinar este comportamiento antes de abrir el motor de juego.
+
+## Panel de Previsualización Multicapa (*Preview / Mixing Panel*) <Badge text="Fase 2" variant="note" />
+
+Permite reproducir simultáneamente múltiples pistas numeradas (`Track 0`, `Track 1`, `Track 2`...) exactamente con el mismo algoritmo `AnimationState` que ejecutará el runtime:
+
+- **Track 0 (Base):** Ej. `run_loop` al `100%`.
+- **Track 1 (Sobrescritura parcial):** Ej. `aim_rifle` o `slash_upperbody` (que solo contiene claves en cintura, pecho, brazos y cabeza, respetando automáticamente el movimiento de piernas del `Track 0`).
+- **Track 2 (Aditiva):** Ej. `breathing_heavy` o `hit_flinch` sumando pequeños desplazamientos sobre cualquier animación activa sin reemplazar su pose.
+
+```mermaid
+flowchart LR
+    T0["Track 0 (Base): run_loop (100%)"] --> Mix1["Sobrescritura Parcial (Torso y Brazos)"]
+    T1["Track 1: aim_rifle (Mix 0.0 - 1.0)"] --> Mix1
+    Mix1 --> Mix2["Suma Aditiva"]
+    T2["Track 2 (Aditiva): hit_flinch"] --> Mix2
+    Mix2 --> FinalPose["Pose Final Evaluada + Eventos Emitidos"]
+```
+
+### Matriz de Tiempos de Transición (*Mix Matrix*) <Badge text="Fase 2" variant="note" />
+Permite definir en el proyecto tiempos de mezcla por defecto (ej. `0.2s`) y excepciones específicas entre pares de animaciones:
+- `idle` → `run`: `0.15s`
+- `run` → `jump_takeoff`: `0.05s` (respuesta casi instantánea al botón del jugador)
+- `jump_land` → `idle`: `0.25s`
+
+<Aside type="caution" title="El problema del giro más corto en rotaciones mezcladas">
+Al mezclar dos animaciones o interpolar rotaciones, el motor debe resolver siempre el **camino angular más corto** (`shortest-arc` en el rango `[-180°, +180°]`) salvo cuando el animador indique giros acumulados explícitos (ej. un salto mortal de `360°` o `720°` en una sola clave continua).
+</Aside>
+
+---
+
+## Sistema de Eventos de Animación <Badge text="Fase 2" variant="note" />
+
+Los **Eventos** disparan señales discretas hacia el código del juego en el instante exacto en que el cabezal cruza su fotograma clave. Cada definición de evento admite un esquema de carga útil (*payload*) con valores por defecto sobrescribibles en cada ocurrencia:
+
+- `name` (identificador, ej. `footstep`, `spawn_slash_vfx`, `camera_shake`, `enable_combo_cancel`).
+- `intValue` (entero opcional, ej. índice de variante o nivel de fuerza).
+- `floatValue` (flotante opcional, ej. intensidad del temblor de cámara `0.35`).
+- `stringValue` (texto o clave JSON ligera, ej. `"stone_wet"`).
+- `audioPath` + `volume` + `balance` <Badge text="Fase 3 / Pro" variant="tip" />: Permite asociar un archivo `.wav`/`.ogg` para escucharlo en el propio editor y exportar los metadatos al motor.
+
+### Umbral de Eventos durante Mezclas (`eventThreshold`)
+Cuando una animación se está desvaneciendo hacia otra (*crossfade out*), ¿deben seguir sonando sus eventos de pasos? Cada entrada de pista debe soportar un umbral de mezcla (`0.0` a `1.0`, por defecto `0.5`) por debajo del cual sus eventos dejan de emitirse para evitar pasos duplicados al transicionar entre `walk` y `run`.
+
+---
+
+## Etiquetas de Estado por Rango (*State Tags* estilo Spriter) <Badge text="Fase 2" variant="note" />
+
+Además de los eventos puntuales (que ocurren en un instante `t` y pueden perderse o requerir banderas manuales si una animación empieza en mitad del clip), **Animatron** debe incluir **Pistas de Etiquetas de Rango (*Interval Tags*)**:
+
+- Barras horizontales con inicio `t_start` y fin `t_end` (ej. `super_armor` del frame `4` al `14`, `parry_active` del frame `2` al `6`, `can_cancel_into_dash` del frame `18` al `28`).
+- En el runtime, el programador simplemente consulta `animState.hasTag("super_armor")` en cualquier fotograma, eliminando bugs clásicos en donde una animación interrumpida por un golpe dejaba al personaje permanentemente invulnerable porque nunca llegó al evento `disable_invulnerability`.

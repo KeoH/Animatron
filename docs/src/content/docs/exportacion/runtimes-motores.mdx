@@ -1,0 +1,97 @@
+---
+title: Arquitectura de Runtimes para Motores
+description: Diseño de una librería core compartida de alto rendimiento e integraciones nativas para Godot, Unity, Unreal, Bevy y Web.
+---
+
+import { Badge, Card, CardGrid, Aside } from '@astrojs/starlight/components';
+
+Un editor de animación esquelética para videojuegos **es tan bueno como lo sean sus runtimes**. En Spine, mantener de forma manual el mismo código portado a mano en más de 12 lenguajes distintos (Java, C, C++, C#, TypeScript, Dart, Haxe, Lua...) supone una carga de mantenimiento colosal. **Animatron** puede aprovechar la ingeniería moderna de sistemas para evitar esa duplicación.
+
+## Estrategia de Núcleo Único Compartido (`animatron-core`) <Badge text="MVP" variant="success" />
+
+En lugar de reescribir la matemática de matrices, curvas Bézier, solucionadores IK, skinning de mallas y física en cada lenguaje:
+
+1. **Escribir `animatron-core` una sola vez** en un lenguaje de sistemas sin recolector de basura, determinista y portable (ej. **Rust** o **C11/C++20 puro sin dependencias**).
+2. Exponer una **ABI C plana y orientada a datos (*Data-Oriented Design / SoA*)** que procese buffers contiguos de vértices `(x, y, u, v, lightColor, darkColor)` e índices listos para enviarse directamente a la GPU del motor anfitrión en una sola transferencia.
+3. Compilar el mismo código fuente a:
+   - **WebAssembly (`WASM` SIMD)** para motores Web (**PixiJS, Phaser, Three.js**) e incluso para el propio **Editor de Animatron** si usa tecnologías híbridas (Tauri / WebGPU).
+   - **GDExtension nativo** para **Godot 4.x** (velocidad nativa C/Rust muy superior a GDScript).
+   - **Librería nativa / P/Invoke (o port directo C# limpio)** para **Unity** y **MonoGame / FNA**.
+   - **Crate nativo** para **Bevy / Macroquad** y módulo nativo para **Unreal Engine** / **SDL3** / **Raylib**.
+
+```mermaid
+flowchart TD
+    Core["animatron-core (Rust sin GC, Determinista)"]
+
+    Core -->|"wasm-bindgen + SIMD"| Web["Web y Editor (WebGL2 / PixiJS / Phaser)"]
+    Core -->|"gdext"| Godot["Godot 4+ (GDExtension Nativa)"]
+    Core -->|"ABI C Plana / FFI"| NativeEngines["Unity (P/Invoke), Unreal, SDL3 y Raylib"]
+    Core -->|"Crate Directo"| Bevy["Bevy Engine (ECS Paralelo)"]
+```
+
+---
+
+## Capas de Responsabilidad de un Runtime
+
+| Capa | Responsabilidad | ¿Dónde vive? |
+| :--- | :--- | :--- |
+| **1. Data Model (Inmutable)** | `SkeletonData`, `BoneData`, `SlotData`, `Skin`, `Animation`, `EventData`. Se carga **una sola vez en memoria** y se comparte entre `1.000` instancias del mismo enemigo en escena. | `animatron-core` |
+| **2. Instance State (Mutable)** | `Skeleton` (pose actual de huesos y slots de una entidad concreta) + `AnimationState` (pistas activas, cursores de tiempo, mezclas en curso y cola de animaciones). | `animatron-core` |
+| **3. Renderer & Engine Bridge** | Cargar texturas del motor, generar los lotes de triángulos (*Mesh Batching*), aplicar shaders de *Premultiplied Alpha* / *Tint Black* / *Normal Maps*, e integrar nodos/componentes en el inspector del motor. | Plugin específico (Godot, Unity, PixiJS...) |
+
+---
+
+## Motores Prioritarios Objetivo
+
+<CardGrid>
+	<Card title="Web (Canvas2D / WebGL / WebGPU / PixiJS / Phaser)" icon="laptop">
+		<Badge text="MVP" variant="success" /> Ideal como primer runtime de referencia: permite incrustar previsualizaciones interactivas en la propia web, probar en tiempo real y compartir demos con cero instalación.
+	</Card>
+	<Card title="Godot Engine 4+ (GDExtension)" icon="rocket">
+		<Badge text="Fase 2" variant="note" /> La comunidad de Godot demanda enormemente una solución de animación esquelética 2D profesional y 100 % libre de licencias propietarias con mallas, IK y skins combinables.Nodo `AnimatronSprite2D` con señales nativas.
+	</Card>
+	<Card title="Unity (URP 2D & Built-in)" icon="puzzle">
+		<Badge text="Fase 2" variant="note" /> Importador automático `ScriptedImporter`, soporte de iluminación 2D (*Lit Sprite Shader* con Normal Maps), integración con `SortingGroup` y eventos de C#.
+	</Card>
+	<Card title="Bevy / Rust / Raylib / SDL / Unreal" icon="code-branch">
+		<Badge text="Fase 3 / Pro" variant="tip" /> Plugins ligeros apalancando directamente la API de `animatron-core` con soporte de *instancing* y evaluación multihilo (*Job System* / ECS paralelo).
+	</Card>
+</CardGrid>
+
+---
+
+## API Ergonomía Esperada en Gameplay <Badge text="MVP" variant="success" />
+
+El runtime debe ofrecer una API intuitiva para las tareas diarias de cualquier programador de gameplay:
+
+```ts
+// 1. Reproducir y encolar animaciones con mezcla automática
+const entry = character.state.setAnimation(0, "attack_heavy", false);
+character.state.addAnimation(0, "idle", true, 0.0);
+
+// 2. Superponer capa parcial (apuntar o parpadear)
+character.state.setAnimation(1, "aim_bow", true);
+
+// 3. Escuchar eventos y consultar etiquetas de estado activas
+character.state.onEvent((event) => {
+  if (event.name === "shoot_arrow") {
+    const muzzle = character.skeleton.getSocketWorldTransform("bow_tip");
+    spawnArrow(muzzle.x, muzzle.y, muzzle.rotation);
+  }
+});
+
+if (character.state.hasTag("parry_window")) {
+  deflectIncomingDamage();
+}
+
+// 4. Control procedural post-animación (ej. cabeza mirando al cursor + físicas)
+character.onBeforeWorldTransform(() => {
+  const headTarget = character.skeleton.findBone("head_look_target");
+  headTarget.setWorldPosition(mouseWorldX, mouseWorldY);
+});
+character.skeleton.physicsTranslate(velocityX * dt, velocityY * dt);
+```
+
+<Aside type="tip" title="Licencia recomendada para los Runtimes">
+Publicar **todos los runtimes y la especificación del formato bajo licencia permisiva (`MIT` o `Apache-2.0`)**, independientemente de cómo se distribuya el editor, elimina cualquier fricción legal para estudios indie, game jams, motores open-source y grandes publishers.
+</Aside>
