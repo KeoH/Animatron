@@ -1,0 +1,50 @@
+---
+title: Editor de Curvas e Interpolación
+description: Control matemático del espaciado, curvas Bézier, presets de aceleración y trayectorias espaciales en el viewport.
+---
+
+import { Badge, Tabs, TabItem } from '@astrojs/starlight/components';
+
+Si la *Dopesheet* controla el **cuándo** (*Timing*), el **Editor de Curvas (*Graph Editor*)** controla el **cómo** (*Spacing* y aceleración). La diferencia entre una animación "robótica de marioneta Flash" y una animación con peso e impacto cinematográfico reside casi por completo en este panel.
+
+## Modos de Interpolación por Segmento <Badge text="MVP" variant="success" />
+
+Cada tramo entre dos keyframes consecutivos `Kᵢ` y `Kᵢ₊₁` soporta los siguientes modos:
+
+1. **Constante / Escalonada (`Stepped`):** Mantiene el valor exacto de `Kᵢ` hasta alcanzar el instante de `Kᵢ₊₁`, donde salta instantáneamente. Esencial para cambios bruscos, animación estilo *stop-motion* / anime a `12 FPS` (*on twos*) o teletransportes de pivotes ocultos.
+2. **Lineal (`Linear`):** Velocidad uniforme constante entre ambos valores. Ideal para rotaciones continuas (ruedas, hélices) o desplazamientos de suelo en cintas transportadoras.
+3. **Bézier Cúbica (`Bezier`):** Curva paramétrica controlada por dos manejadores de tangente `(cx1, cy1)` y `(cx2, cy2)` que regulan la pendiente de salida y de llegada.
+
+---
+
+## Manejo Avanzado de Tangentes en el Graph Editor <Badge text="Fase 2" variant="note" />
+
+<Tabs>
+  <TabItem label="Modos de Manejador">
+    - **Automático (`Auto / Smooth`):** Ajusta automáticamente las pendientes para evitar picos bruscos al pasar por claves intermedias sin generar *overshoot* (sobrepaso no deseado cuando dos claves consecutivas tienen el mismo valor).
+    - **Alineado (`Aligned`):** Mantiene colineales los ángulos de entrada y salida permitiendo longitudes distintas (aceleración asimétrica suave).
+    - **Roto / Libre (`Separated / Broken`):** Permite ángulos agudos discontinuos, imprescindible para **impactos secos** (un martillo o pie que golpea el suelo a máxima velocidad y rebota instantáneamente hacia arriba).
+    - **Plano (`Flat`):** Fuerza derivada cero (`pendiente = 0`) en extremos de ciclos para garantizar arranques y frenadas suaves.
+  </TabItem>
+  <TabItem label="Presets de Easing Instantáneos">
+    Barra rápida de curvas predefinidas aplicables con un clic sobre cualquier conjunto de claves seleccionadas:
+    - `Ease In` / `Ease Out` / `Ease In-Out` (Quad, Cubic, Quart, Expo).
+    - `Back` (Anticipación o ligero sobrepaso elástico al final).
+    - **Curvas Favoritas Personalizadas:** Guardar y reutilizar perfiles de curva propios del estudio para mantener consistencia estilística en todo el juego.
+  </TabItem>
+</Tabs>
+
+---
+
+## Visualización Normalizada vs Valor Real <Badge text="Fase 2" variant="note" />
+
+Cuando el animador selecciona a la vez una pista de `Rotación` (rango `0°` a `180°`) y una de `Escala X` (rango `1.0` a `1.15`), en una gráfica absoluta la curva de escala parece una línea plana diminuta. El *Graph Editor* debe incluir un conmutador de **Vista Normalizada (`[0..1]`)** que encuadre visualmente todas las curvas seleccionadas a la misma altura para sincronizar sus puntos de inflexión con precisión quirúrgica.
+
+---
+
+## Trayectorias de Movimiento en el Viewport (*Motion Paths*) <Badge text="Fase 3 / Pro" variant="tip" />
+
+Mostrar directamente sobre el lienzo del personaje la curva espacial 2D que describe la punta de un hueso (por ejemplo, el puño durante un combo o el pie en un salto):
+
+- **Marcadores de espaciado (*Frame Ticks*):** Pequeños puntos sobre la línea de trayectoria por cada fotograma. Cuando los puntos están juntos, el movimiento es lento; cuando se separan, el golpe acelera.
+- **Edición directa en el Viewport:** Arrastrar un nodo clave de la trayectoria sobre el propio personaje actualiza automáticamente `Translate X` y `Translate Y` sin tener que cambiar la cabeza al panel inferior.

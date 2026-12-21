@@ -1,0 +1,58 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Animatron",
+  "version": "0.1.0",
+  "identifier": "dev.animatron.editor",
+  "build": {
+    "beforeDevCommand": "pnpm --dir ../.. run build:wasm && pnpm start",
+    "devUrl": "http://localhost:1420",
+    "beforeBuildCommand": "pnpm --dir ../.. run build:wasm:release && pnpm build",
+    "frontendDist": "../dist/editor/browser"
+  },
+  "app": {
+    "enableGTKAppId": true,
+    "windows": [
+      {
+        "title": "Animatron — 2D Skeletal Animation Editor",
+        "width": 1440,
+        "height": 900,
+        "minWidth": 1024,
+        "minHeight": 640,
+        "center": true,
+        "resizable": true,
+        "fullscreen": false,
+        "decorations": false,
+        "backgroundColor": "#0d1017"
+      }
+    ],
+    "security": {
+      "csp": null,
+      "assetProtocol": {
+        "enable": true,
+        "scope": ["**"]
+      }
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "category": "GraphicsAndDesign",
+    "icon": [
+      "icons/32x32.png",
+      "icons/64x64.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "linux": {
+      "deb": {
+        "desktopTemplate": "linux/animatron.desktop.hbs"
+      },
+      "rpm": {
+        "desktopTemplate": "linux/animatron.desktop.hbs"
+      }
+    }
+  }
+}

@@ -1,0 +1,55 @@
+---
+title: "Comparativa: Spine vs Spriter"
+description: Análisis profundo de los dos referentes de animación 2D para videojuegos y síntesis para Animatron.
+---
+
+import { Aside, Badge, Tabs, TabItem } from '@astrojs/starlight/components';
+
+Para diseñar **Animatron** con una base sólida, conviene entender por qué **Spine** (Esoteric Software) y **Spriter** (BrashMonkey) tomaron caminos arquitectónicos distintos dentro de la animación 2D para videojuegos, cuáles son sus puntos fuertes y dónde sufren fricción los desarrolladores y animadores.
+
+## ¿Por qué animación esquelética 2D en videojuegos?
+
+Frente a la animación tradicional *frame-by-frame* (hojas de sprites dibujadas cuadro a cuadro), la animación basada en huesos y recortes (*cutout* / *mesh*) aporta ventajas decisivas en producción:
+
+- **Huella de memoria mínima (VRAM):** Un personaje necesita un único atlas de partes anatómicas en lugar de cientos de fotogramas completos en alta resolución.
+- **Fluidez arbitraria (60 / 120 / 240 FPS):** Las transformaciones se interpolan matemáticamente en cada fotograma de renderizado.
+- **Mezcla dinámica (*Blending*):** Transiciones suaves entre correr, saltar y caer sin dibujar cuadros de transición manuales, además de combinar animaciones por capas (correr con las piernas + apuntar con el torso).
+- **Control procedural desde código:** Hacer que la cabeza o el arma sigan al ratón, que los pies se adapten a pendientes mediante IK, o aplicar físicas reactivas al movimiento del jugador.
+- **Personalización masiva (*Skins*):** Intercambiar armaduras, armas o expresiones reutilizando el 100 % de las animaciones.
+
+---
+
+## Matriz Comparativa de Referentes
+
+| Dimensión Técnica | Spine 2D | Spriter (Pro / 2) | Propuesta para Animatron |
+| :--- | :--- | :--- | :--- |
+| **Modelo de escena** | `Bone` → `Slot` → `Attachment` (estrictamente desacoplado) | Basado en objetos/sprites en timeline + huesos modulares | Modelo `Bone` → `Slot` → `Attachment` de Spine + **Sub-entidades** de Spriter |
+| **Deformación de mallas** | Líder indiscutible: topología manual/auto, *Skinning* multi-hueso y *FFD* | Ausente en Spriter 1; añadido tardíamente en Spriter 2 | Mallas 2D con pesos + FFD planificados en arquitectura desde el día 1 |
+| **Curvas e interpolación** | *Graph Editor* avanzado con curvas Bézier independientes por eje | Curvas por fotograma más simples (Lineal, Bézier 1D, Quintic, etc.) | *Graph Editor* completo con separación de ejes X/Y y presets rápidos |
+| **Físicas integradas** | *Physics Constraints* nativas (añadidas en Spine 4.2) | No nativas en el runtime clásico | Restricciones de física 2D ligera (resorte/péndulo) evaluadas en runtime |
+| **Modularidad y Gameplay** | Eventos básicos y *Bounding Boxes* | Excelente soporte de **Hitboxes/Hurtboxes**, puntos de acción, tags y **Sub-entities** | Primitivas de gameplay de primera clase (cajas de colisión tipadas, sockets y tags) |
+| **Variantes de personaje** | *Skins* y vistas *Skin-specific* (muy potente desde v3.8+) | *Character Maps* muy intuitivos para quitar/poner piezas rápidas | *Skins* apilables (*Mix-and-Match*) con reglas de ocultación estilo *Character Maps* |
+| **Ecosistema y Licencias** | Propietario; exige licencia del editor para usar sus runtimes oficiales | Formato `.scml` / `.scon` abierto, pero ecosistema de runtimes fragmentado | **Formato abierto** (JSON + Binario) y **Runtimes MIT/Apache-2.0** libres de restricciones |
+
+---
+
+## Lo mejor de cada herramienta a rescatar
+
+<Tabs>
+  <TabItem label="De Spine 2D">
+    1. **Separación `Setup Mode` vs `Animate Mode`:** Evita el error clásico de modificar accidentalmente la pose base del rig mientras se anima un fotograma concreto.
+    2. **Arquitectura `Slot` como contenedor de orden Z:** Los huesos definen posición; los *slots* definen orden de pintado y color; los *attachments* definen qué imagen o malla es visible en ese momento.
+    3. **Constraints evaluadas en orden determinista:** Poder ordenar en qué secuencia se resuelven IK, Transform, Path y Physics constraints evita ciclos impredecibles.
+    4. **Tintado de dos colores (*Tint Black*):** Permite colorear tanto las zonas claras como las líneas oscuras de un sprite (fundamental para flasheos de daño blanco puro o siluetas oscuras sin shaders personalizados).
+  </TabItem>
+  <TabItem label="De Spriter">
+    1. **Sub-entidades (*Sub-entities* / Prefabs animados):** Poder insertar una entidad animada dentro de otra (por ejemplo, una antorcha con animación en bucle de fuego acoplada a la mano de un guerrero, o un jinete sobre una montura independiente).
+    2. **Primitivas nativas orientadas a videojuegos:** Cajas de impacto (*Hitbox* vs *Hurtbox*) con nombres semánticos, puntos de disparo con ángulo propio (*Action Points*) y etiquetas de estado activas durante rangos de tiempo (ej. etiqueta `invulnerable` o `parry_window`).
+    3. **Intercambio ágil de sprites (*Sprite Swapping*):** Arrastrar variaciones de manos, bocas o efectos sobre un hueso con ajuste automático de pivote para animación *cutout* híbrida con *frame-by-frame*.
+    4. **Generadores de variaciones rápidas (*Character Maps*):** Mapas declarativos que reemplazan conjuntos de texturas o desactivan slots enteros (ej. "Sin casco", "Armadura rota").
+  </TabItem>
+</Tabs>
+
+<Aside type="tip" title="Ventaja competitiva clave de Animatron">
+El mayor punto de dolor histórico de Spine es su **modelo de licenciamiento restrictivo de runtimes** (que impide a proyectos open-source o equipos sin licencia activa distribuir juegos con su runtime oficial), mientras que el de Spriter ha sido la **falta de runtimes modernos unificados con soporte de mallas**. Diseñar un **núcleo de runtime abierto (ej. en Rust/C con bindings WASM, C# y GDScript)** junto con un esquema JSON limpio para control de versiones en Git posicionará a Animatron de forma inmejorable.
+</Aside>

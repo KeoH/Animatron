@@ -1,0 +1,57 @@
+---
+title: Pipeline de Arte y Texture Atlas
+description: Integración sin fricciones con programas de dibujo (PSD, Krita, Aseprite), recarga en caliente y empaquetado de texturas.
+---
+
+import { Badge, Steps, Aside } from '@astrojs/starlight/components';
+
+Un animador pasa la mitad de su jornada iterando entre el programa de ilustración (Photoshop, Krita, Clip Studio Paint, Procreate, Aseprite, Inkscape) y el programa de animación. Si traer cambios de arte obliga a recolocar pivotes manualmente cada vez, la herramienta fracasa en producción real.
+
+## Importación Directa desde Archivos de Capas <Badge text="Fase 2" variant="note" />
+
+En lugar de exigir scripts externos frágiles instalados en Photoshop, **Animatron** debe incluir importadores nativos de formatos estándar de ilustración:
+
+- **Importador `.psd` (Photoshop / Krita / Clip Studio / Affinity / Procreate):** Lee directamente la jerarquía de grupos y capas visibles, recorta los márgenes transparentes (*trim*), calcula la posición exacta `(x, y)` de cada recorte respecto a un origen marcado (guías o capa `[origin]`) y genera automáticamente el archivo inicial de esqueleto con todos los `Slots` y `Region Attachments` colocados en su sitio exacto.
+- **Importador `.aseprite` (Pixel Art):** Extrae capas, etiquetas de animación y *slices* respetando píxeles exactos sin filtrado bilineal (*Nearest Neighbor* por defecto).
+- **Etiquetas inteligentes en nombres de capa (Convención declarativa):**
+  - `[bone] arm_L`: Crea un grupo como hueso padre.
+  - `[slot] weapon`: Agrupa capas hermanas como attachments intercambiables dentro de un mismo slot.
+  - `[skin:armor_gold] chest`: Asigna automáticamente esa capa a la skin `armor_gold`.
+  - `[merge]`: Fusiona un grupo de efectos/sombras de capa en un único PNG recortado al importar.
+  - `[ignore] sketch`: Ignora bocetos y referencias al importar.
+
+---
+
+## Vigilancia de Archivos y Recarga en Caliente (*Hot-Reload*) <Badge text="MVP" variant="success" />
+
+- El editor monitoriza el directorio `images/` del proyecto mediante *file watchers* del sistema operativo.
+- Al guardar un retoque sobre `torso.png` en el programa de dibujo, el viewport de Animatron recarga la textura en menos de `100 ms`.
+- **Reajuste inteligente de mallas al cambiar dimensiones** <Badge text="Fase 2" variant="note" />: Si el artista agranda el lienzo de un sprite (por ejemplo, añadiendo hombreras más largas a una malla ya pesada), el editor ofrece mantener los vértices existentes en sus **coordenadas de píxel originales** (sin estirar la cara o el pecho) recalibrando las UVs automáticamente.
+
+---
+
+## Empaquetador Integrado de Texture Atlas (*Texture Packer*) <Badge text="Fase 2" variant="note" />
+
+Exportar cientos de PNGs sueltos destruye el rendimiento de cualquier motor de juego. Animatron debe integrar su propio empaquetador de atlas sin depender de herramientas de pago externas:
+
+<Steps>
+
+1. **Recorte de transparencia (*Whitespace Stripping*) y Detección de Alias (Duplicados)**
+   Elimina píxeles transparentes alrededor de cada pieza guardando sus offsets originales de reconstrucción, y si dos imágenes son idénticas píxel a píxel, las almacena una sola vez en el atlas.
+
+2. **Algoritmos de Empaquetado Rectangular y Poligonal**
+   - **MaxRects con rotación `90°`** <Badge text="Fase 2" variant="note" />: Rápido y óptimo para `Region Attachments`.
+   - **Empaquetado Poligonal (*Polygon Mesh Packing*)** <Badge text="Fase 3 / Pro" variant="tip" />: Encaja los cascos convexos/cóncavos de las `Mesh Attachments` como piezas de Tetris (metiendo manos o dagas en el hueco vacío bajo la hoja diagonal de una guadaña), logrando ahorros del `30%–50%` de área de textura.
+
+3. **Prevención de Artefactos de Bordes (*Edge Bleeding / Premultiplied Alpha*)**
+   - Opción **Premultiplied Alpha (PMA)** o **Alpha Bleed** (extrusión del color de los píxeles de borde hacia los píxeles transparentes vecinos) + `Padding` configurable (`2px`–`4px`) para eliminar por completo los halos oscuros o líneas parpadeantes al escalar o usar *mipmaps*.
+
+4. **Exportación Multi-Escala y Mapas Secundarios**
+   - Generación en un clic de variantes de resolución (`@1x` para 4K/PC, `@0.5x` para Switch/Móvil, `@0.25x`) reescalando atlas y metadatos simultáneamente.
+   - **Empaquetado sincronizado de Normal Maps y Specular/Emissive Maps** <Badge text="Fase 3 / Pro" variant="tip" />: Si existe `head_n.png` junto a `head.png`, aplica exactamente las mismas coordenadas, recortes y rotaciones (`90°` corrigiendo los canales R/G del vector normal al rotar la pieza) en una hoja secundaria `_normals.png`.
+
+</Steps>
+
+<Aside type="caution" title="Detalle crítico al rotar Normal Maps en un Atlas">
+Si el empaquetador rota una región `90°` para aprovechar espacio en el atlas y esa región tiene un **Normal Map**, no basta con girar la imagen `_n.png`: hay que intercambiar e invertir matemáticamente los canales Rojo (`X`) y Verde (`Y`) de cada píxel normal para que la luz 2D no ilumine desde el lado equivocado en el motor. Soportar esto de serie distingue a una herramienta verdaderamente pensada para videojuegos.
+</Aside>

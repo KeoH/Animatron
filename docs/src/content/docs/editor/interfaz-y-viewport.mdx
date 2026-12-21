@@ -1,0 +1,51 @@
+---
+title: Interfaz, Viewport y Herramientas
+description: Ergonomía del espacio de trabajo, herramientas de manipulación directa, navegación y arquitectura Undo/Redo.
+---
+
+import { Badge, Card, CardGrid } from '@astrojs/starlight/components';
+
+Un software de animación se utiliza durante miles de horas; la latencia de entrada, la claridad visual de los gizmos y la velocidad de los atajos de teclado determinan si un animador entra en "estado de flujo" o lucha contra la interfaz.
+
+## Viewport 2D Acelerado por GPU <Badge text="MVP" variant="success" />
+
+- **Renderizado fluido a tasa nativa del monitor (`60–240 Hz`):** Zoom continuo suave centrado en el cursor, paneo con botón central o `Espacio + Arrastrar`, y rotación temporal del lienzo opcional.
+- **Modos de filtrado de textura:** Conmutador instantáneo entre `Linear` (arte HD / ilustrado) y `Nearest Neighbor` con rejilla de píxeles opcional para proyectos **Pixel Art**.
+- **Reglas, Guías y Línea de Suelo (*Ground Plane*):** Ejes `(0, 0)` destacados y guías arrastrables (ej. altura máxima de salto, alcance de espada en unidades de juego, caja de cámara `16:9`).
+- **Previsualización de Iluminación 2D** <Badge text="Fase 3 / Pro" variant="tip" />: Foco de luz puntual arrastrable en el viewport para comprobar cómo reaccionan los *Normal Maps* durante la deformación de mallas y giros de huesos.
+- **Estadísticas de Rendimiento en Vivo (*HUD Metrics*)** <Badge text="Fase 2" variant="note" />: Contador discreto en una esquina mostrando `Huesos activos`, `Vértices totales`, `Triángulos`, `Cambios de Blend/Clipping` y `Draw Calls estimadas`.
+
+---
+
+## Conjunto de Herramientas de Manipulación
+
+<CardGrid>
+	<Card title="Rotar / Trasladar / Escalar / Shear" icon="setting">
+		<Badge text="MVP" variant="success" /> Herramientas clásicas (atajos tipo `C`, `V`, `X`, `Z` o estándar `W`, `E`, `R` configurables) capaces de operar sin necesidad de pinchar exactamente sobre el anillo del gizmo (*Click-anywhere drag*), acelerando enormemente el posado rápido.
+	</Card>
+	<Card title="Herramienta Pose (IK al vuelo)" icon="pencil">
+		<Badge text="Fase 2" variant="note" /> Permite agarrar el extremo de una cadena de huesos (ej. una mano o la punta de una cola) y arrastrarla aplicando un solucionador IK temporal en tiempo real sobre `N` huesos padres sin necesidad de haber creado una *IK Constraint* permanente.
+	</Card>
+	<Card title="Sistemas de Coordenadas" icon="random">
+		<Badge text="MVP" variant="success" /> Selector instantáneo entre ejes **Local** (propio hueso), **Parent** (espacio del hueso padre, coherente con los valores de las curvas) y **World** (horizontal/vertical de pantalla).
+	</Card>
+	<Card title="Selección y Grupos Rápidos" icon="list-format">
+		<Badge text="MVP" variant="success" /> Caja de selección con filtros de tipo (solo Huesos, solo Meshes, solo Cajas de Colisión) y grupos de selección rápida memorizables (`Ctrl+1`..`9`, ej. `1` = todos los huesos de la cara, `2` = dedos mano izquierda).
+	</Card>
+</CardGrid>
+
+---
+
+## Paneles Acoplables y Espacios de Trabajo (*Workspaces*) <Badge text="MVP" variant="success" />
+
+1. **Árbol Jerárquico (*Hierarchy Tree*):** Muestra Esqueleto, Slots, Constraints, Skins, Eventos y Animaciones con buscador difuso instantáneo (*Fuzzy Search*), filtros por tipo y conmutadores rápidos de visibilidad/bloqueo/clave.
+2. **Inspector Contextual:** Campos numéricos con soporte de **arrastre deslizable (*Scrubbable Inputs*)** y **expresiones matemáticas inline** (escribir `+15` o `*0.5` en un campo de rotación o posición calcula el resultado automáticamente).
+3. **Disposiciones preconfiguradas (*Layouts*):** Cambio en una tecla entre layout `Rigging / Weights`, layout `Animation (Dopesheet + Graph)` y layout `Atlas / Export`, con soporte para desacoplar paneles a un **segundo monitor** <Badge text="Fase 2" variant="note" />.
+
+---
+
+## Arquitectura Undo/Redo Determinista y Autoguardado <Badge text="MVP" variant="success" />
+
+- **Historial basado en Comandos / Snapshots diferenciales:** Pila ilimitada en sesión para cambios tanto de *Setup* como de *Animate*, con opción opcional de deshacer o no cambios puros de selección visual.
+- **Recuperación ante fallos (*Crash Recovery / Journal*):** Registro incremental en disco cada pocos segundos para no perder nunca una sesión de trabajo, además de copias de seguridad rotativas numeradas al guardar.
+- **Paleta de Comandos Rápida (`Ctrl+K` / `Ctrl+P`):** Buscador universal de acciones, huesos, slots y animaciones sin levantar las manos del teclado.

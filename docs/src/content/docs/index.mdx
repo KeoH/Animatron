@@ -1,0 +1,79 @@
+---
+title: Animatron Docs
+description: Especificación funcional y catálogo arquitectónico para un editor de animación esquelética 2D para videojuegos inspirado en Spine y Spriter.
+template: splash
+hero:
+  tagline: Catálogo exhaustivo de funcionalidades, arquitectura y hoja de ruta para construir una herramienta profesional de animación 2D cutout y por mallas para videojuegos.
+  image:
+    file: ../../assets/animatron-hero.svg
+  actions:
+    - text: Explorar Hoja de Ruta (MVP)
+      link: /vision/hoja-de-ruta-mvp/
+      icon: right-arrow
+    - text: Comparativa Spine vs Spriter
+      link: /vision/comparativa-y-alcance/
+      icon: open-book
+      variant: minimal
+---
+
+import { Card, CardGrid, LinkCard, Badge } from '@astrojs/starlight/components';
+
+## Dominios del Catálogo Funcional
+
+Esta documentación recopila y estructura todas las capacidades necesarias para diseñar **Animatron**, combinando la precisión en deformación de mallas y curvas de **Spine 2D** con la modularidad de piezas, sub-entidades y metadatos de gameplay de **Spriter**.
+
+<CardGrid stagger>
+	<Card title="1. Rigging y Esqueleto" icon="puzzle">
+		Jerarquía de huesos, modos de herencia de transformación, arquitectura desacoplada **Hueso → Slot → Attachment**, mallas deformables 2D (FFD/Skinning), IK, restricciones y físicas secundarias en tiempo real.
+	</Card>
+	<Card title="2. Sistema de Animación" icon="clock">
+		Separación estricta entre modo *Setup* y *Animate*, Dopesheet multipista, Editor de Curvas Bézier, Onion Skinning, mezcla multicapa (*blending*), pistas aditivas y eventos tipados.
+	</Card>
+	<Card title="3. Skins, Variantes y Assets" icon="star">
+		Skins combinables (*Mix-and-Match*), *Character Maps* para equipamiento RPG, tintado de doble color (*Tint Black*), recarga en caliente de imágenes y empaquetador de Texture Atlas poligonal.
+	</Card>
+	<Card title="4. Editor y Flujo de Trabajo" icon="laptop">
+		Viewport acelerado por GPU, herramienta de pose directa, trayectorias de movimiento (*Motion Paths*), sincronización con pistas de audio (*waveforms*) y sistema Undo/Redo determinista.
+	</Card>
+	<Card title="5. Exportación y Runtimes" icon="rocket">
+		Especificación abierta en JSON (amigable con Git) y formato Binario compacto, renderizado a spritesheets/vídeo, y arquitectura de runtimes para Godot, Unity, Unreal, Bevy y motores Web.
+	</Card>
+	<Card title="Priorización por Fases" icon="list-format">
+		Cada funcionalidad del catálogo está clasificada con etiquetas de prioridad (<Badge text="MVP" variant="success" />, <Badge text="Fase 2" variant="note" />, <Badge text="Fase 3 / Pro" variant="tip" />) para guiar el desarrollo incremental sin sobreingeniería inicial.
+	</Card>
+</CardGrid>
+
+## Accesos Rápidos
+
+<CardGrid>
+	<LinkCard
+		title="Comparativa Spine vs Spriter"
+		description="Analiza qué aporta cada referente de la industria y qué decisiones arquitectónicas debe adoptar Animatron."
+		href="/vision/comparativa-y-alcance/"
+	/>
+	<LinkCard
+		title="Jerarquía de Huesos y Slots"
+		description="El modelo de datos fundamental sobre el que descansan tanto el editor como los runtimes."
+		href="/rigging/esqueleto-y-huesos/"
+	/>
+	<LinkCard
+		title="Mallas 2D, Pesos y FFD"
+		description="Cómo lograr deformaciones orgánicas, giros 2.5D y volumen sin recurrir a modelos 3D."
+		href="/rigging/mallas-y-deformacion/"
+	/>
+	<LinkCard
+		title="Arquitectura de Runtimes"
+		description="Diseño del núcleo de reproducción para integrarse en motores de videojuegos modernos."
+		href="/exportacion/runtimes-motores/"
+	/>
+	<LinkCard
+		title="Stack Técnico: Rust + Tauri 2 + Angular 22"
+		description="Arquitectura Zero-Copy WASM + WebGL2, modelo de estado con Undo/Redo determinista y estructura del monorepo."
+		href="/arquitectura/stack-y-fronteras/"
+	/>
+	<LinkCard
+		title="Plan de Implementación (Hitos M0–M6)"
+		description="Hoja de ruta ejecutable en entregas verticales desde el scaffolding inicial hasta el primer runtime funcional."
+		href="/arquitectura/plan-implementacion-mvp/"
+	/>
+</CardGrid>

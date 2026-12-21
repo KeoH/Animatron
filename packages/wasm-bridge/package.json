@@ -1,0 +1,14 @@
+{
+  "name": "@animatron/wasm-bridge",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./pkg/animatron_editor_core.js",
+  "types": "./pkg/animatron_editor_core.d.ts",
+  "exports": {
+    ".": {
+      "types": "./pkg/animatron_editor_core.d.ts",
+      "import": "./pkg/animatron_editor_core.js"
+    }
+  }
+}

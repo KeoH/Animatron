@@ -1,0 +1,56 @@
+---
+title: Línea de Tiempo y Dopesheet
+description: Gestión de pistas por propiedad, modos Setup vs Animate, Auto-key, papel cebolla y manipulación masiva de fotogramas clave.
+---
+
+import { Badge, Aside } from '@astrojs/starlight/components';
+
+La **Dopesheet** (hoja de tiempos) es el centro de mando temporal donde el animador visualiza, organiza y reajusta el *timing* de los fotogramas clave (*keyframes*) en todas las propiedades del personaje.
+
+## Separación Estricta `Setup Mode` vs `Animate Mode` <Badge text="MVP" variant="success" />
+
+- **Modo Setup (Pose de Reposo / Bind Pose):** Toda edición modifica el estado base del personaje. No existen fotogramas clave activos. El borde del viewport muestra un indicador visual inconfundible (ej. azul/gris neutro).
+- **Modo Animate:** El borde del viewport cambia a un color de grabación activo (ej. rojo/ámbar). Las transformaciones se aplican como deltas o valores relativos sobre la *Setup Pose* en la animación actualmente seleccionada.
+
+---
+
+## Pistas y Canales Independientes (*Separate Timelines*) <Badge text="MVP" variant="success" />
+
+Para permitir desfasar movimientos (*overlapping action* / *follow-through*) sin bloquear canales innecesarios, cada propiedad posee su propia pista independiente:
+
+| Objeto | Canales Animables | Comportamiento de Claves |
+| :--- | :--- | :--- |
+| **Bone** | `Rotate`, `Translate X`, `Translate Y` (o unificado), `Scale X`, `Scale Y`, `Shear X`, `Shear Y` | Interpolables (Stepped / Linear / Bézier). Poder separar `X` e `Y` <Badge text="Fase 2" variant="note" /> es crucial para arcos parabólicos de salto. |
+| **Slot** | `Attachment`, `Color (RGBA)`, `Tint Black (RGBA + RGB)` | `Attachment` es discreto (instantáneo); `Color` es interpolable. |
+| **Mesh / Path** | `Deform (FFD)` | Interpola desplazamientos de vértices `Δx, Δy` entre formas clave. |
+| **Skeleton** | `Draw Order`, `Events`, `State Tags` | Reordenación de capas Z, disparo puntual de eventos y rangos booleanos de estado. |
+| **Constraints** | `Mix` (Rotate/Translate/Scale), `Bend Direction`, `Stretch`, `Compress`, `Wind`, `Gravity` | Permite activar/desactivar IK, emparentamientos o viento en mitad de una animación. |
+
+---
+
+## Productividad en la Dopesheet
+
+- **Grabación Automática (`Auto-Key`) vs Manual (`K`)** <Badge text="MVP" variant="success" />:
+  - Con `Auto-Key` apagado, los cambios no confirmados se marcan en naranja en el inspector y botones de clave hasta pulsar `K` (evita ensuciar pistas mientras se prueban poses).
+  - Con `Auto-Key` encendido, cualquier manipulación en el viewport inserta o actualiza inmediatamente el fotograma clave del canal modificado.
+- **Filtrado inteligente y Sincronización con Selección** <Badge text="MVP" variant="success" />: Mostrar únicamente las pistas de los huesos seleccionados en el viewport, ocultar canales sin cambios, o fijar (*Pin*) pistas importantes arriba (ej. la pelvis y las manos IK) mientras se edita el resto del cuerpo.
+- **Caja de transformación de bloques (*Box Selection Scaling & Shifting*)** <Badge text="MVP" variant="success" />:
+  - Arrastrar los extremos de una selección múltiple de keyframes escala proporcionalmente el *timing* (con opción de ajuste a fotograma entero — *Snap to Frame* — o tiempo continuo en segundos para cámara lenta sin escalones).
+  - **Invertir selección (*Reverse Keyframes*):** Invierte el orden temporal de un bloque seleccionado con un clic.
+- **Asistente de Ciclos (*Loop Offset / Overlap Tool*)** <Badge text="Fase 2" variant="note" />:
+  - Botón para copiar automáticamente el fotograma `0` al fotograma final del ciclo.
+  - **Desfase de ciclo (*Offset Keys*):** Desplazar circularmente los keyframes de un hueso `±N` fotogramas envolviendo el final con el principio (*wrap-around*), indispensable para desfasar antebrazos, manos y pelo respecto al torso en ciclos de carrera (`Run`) o reposo (`Idle`) en segundos.
+
+---
+
+## Papel Cebolla (*Onion Skinning* y *Ghosting*) <Badge text="MVP" variant="success" />
+
+A diferencia de programas 3D pesados, en 2D el animador necesita ver siluetas previas y posteriores con nitidez:
+
+- **Fotogramas previos y siguientes configurables:** Tintados diferenciados (ej. verde/azul para el pasado, rojo/magenta para el futuro) con caída gradual de opacidad.
+- **Modos de captura:** Por intervalo fijo de frames (cada `2` o `4` frames), **solo en keyframes** de la pista activa, o fotogramas fijados manualmente (*Pinned Ghosts*) para clavar poses de contacto.
+- **Filtro de alcance:** Mostrar el papel cebolla de todo el personaje o únicamente de los slots/huesos seleccionados para evitar ruido visual.
+
+<Aside type="tip" title="Tiempo continuo vs Fotogramas discretos">
+Internamente, los tiempos de los keyframes deben guardarse en **segundos en coma flotante (`float64` en editor / `float32` en runtime)** y mostrarse en la interfaz multiplicados por los `FPS` de visualización elegidos (`24`, `30`, `60`). Así, cambiar una animación de `30 FPS` a `60 FPS` o reproducirla a cámara lenta (`0.2x`) conserva una suavidad perfecta sin cuantización destructiva.
+</Aside>
