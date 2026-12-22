@@ -5,8 +5,8 @@ CARGO ?= cargo
 
 .PHONY: help install setup \
 	dev dev-tauri dev-editor dev-docs preview-docs \
-	build build-wasm build-wasm-release build-editor build-tauri build-docs build-rust \
-	test test-rust test-editor test-editor-ci test-editor-watch check fmt fmt-rust fmt-editor lint-rust \
+	build build-wasm build-wasm-release build-editor build-tauri bundle build-docs build-rust \
+	test test-rust coverage-rust test-editor test-editor-ci test-editor-watch check fmt fmt-rust fmt-editor lint-rust \
 	clean clean-rust clean-all
 
 ##@ Ayuda
@@ -51,6 +51,9 @@ build-editor: ## Compila WASM (dev) y el frontend Angular del editor
 build-tauri: ## Compila WASM (release) y genera el paquete de escritorio Tauri
 	$(PNPM) run build:tauri
 
+bundle: ## Genera los instaladores de Linux (.deb, .rpm y .AppImage)
+	$(PNPM) --filter @animatron/editor tauri build --bundles deb,rpm,appimage
+
 build-docs: ## Compila el sitio estático de documentación
 	$(PNPM) run docs:build
 
@@ -62,6 +65,9 @@ test: test-rust test-editor ## Ejecuta los tests de Rust y del editor Angular
 
 test-rust: ## Ejecuta los tests del workspace de Rust
 	$(PNPM) run test:rust
+
+coverage-rust: ## Cobertura del workspace de Rust (requiere cargo-llvm-cov)
+	$(CARGO) llvm-cov --workspace --lib --summary-only
 
 test-editor: ## Ejecuta los tests unitarios del editor Angular (una sola ejecución)
 	$(PNPM) run test:editor
