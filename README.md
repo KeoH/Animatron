@@ -36,7 +36,7 @@ It shares a unified dark obsidian studio shell, frameless custom titlebar, appli
 - **Decoupled Draw Pipeline:** `Bone → Slot → Region Attachment` separation with explicit draw order and `BlendMode` batching (`Normal`, `Additive`, `Multiply`).
 - **WebGL2 Viewport & Overlay:** Pan (middle-drag or `Space`), zoom-to-cursor (mouse wheel), `Fit` framing (`F`), interactive bone hover/picking, bone and label visibility toggles, `Linear`/`Nearest` filtering toggle, and a real-time FPS, triangle, and draw-call HUD.
 - **Interactive Rig Demo & Inspector:** Includes a 12-bone humanoid rig with a procedural idle breathing demo, live TRS (X, Y, Rotation, Scale X/Y) editing, and inheritance mode switching.
-- **Unified Studio Shell:** Frameless two-row topbar with app icon, classic application menubar (`Archivo`, `Editar`, `Animación`, `Ver`, `Ayuda`), draggable region, resizable and collapsible side panels (Bones / Draw Order and Inspector), Dopesheet panel container in `Animate` mode, circular Tauri window controls, and native Keyboard Shortcuts / About dialogs.
+- **Unified Studio Shell:** Frameless two-row topbar with app icon, classic application menubar (`Archivo`, `Editar`, `Animación`, `Ver`, `Ayuda`), draggable region, Welcome Screen with Recent Projects (`localStorage` + `IndexedDB` + native `.animproj` disk save/open), resizable and collapsible side panels (Bones / Draw Order and Inspector), Dopesheet panel container in `Animate` mode, circular Tauri window controls, and a built-in searchable **User Guide** (`F1`) alongside Keyboard Shortcuts and About dialogs.
 
 ---
 
@@ -44,6 +44,9 @@ It shares a unified dark obsidian studio shell, frameless custom titlebar, appli
 
 | Shortcut | Action |
 | :--- | :--- |
+| `Ctrl+Shift+N` | Create a new project |
+| `Ctrl+O` | Open an `.animproj` / `.json` project |
+| `Ctrl+S` / `Ctrl+Shift+S` | Save / Save As |
 | `1` | Switch to **Setup** mode |
 | `2` | Switch to **Animate** mode (opens Dopesheet) |
 | `R` | Reset pose to setup pose |
@@ -51,6 +54,7 @@ It shares a unified dark obsidian studio shell, frameless custom titlebar, appli
 | `Space` / Middle-drag | Pan viewport |
 | Mouse wheel | Zoom at cursor |
 | `Esc` | Deselect active bone |
+| `F1` | Open built-in searchable **User Guide** |
 | `?` | Open keyboard shortcuts dialog |
 | `Ctrl+Q` | Quit desktop application (Tauri) |
 

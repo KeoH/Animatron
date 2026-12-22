@@ -1,6 +1,19 @@
-import { Component, DestroyRef, ElementRef, OnInit, inject, signal, viewChild } from '@angular/core';
+import {
+  Component,
+  DestroyRef,
+  ElementRef,
+  OnInit,
+  effect,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { invoke } from '@tauri-apps/api/core';
+import { HelpGuideModalComponent } from './components/modals/help-guide-modal.component';
+import { NewProjectModalComponent } from './components/modals/new-project-modal.component';
 import { TopbarComponent, isTauriRuntime } from './components/topbar/topbar.component';
+import { WelcomeScreenComponent } from './components/welcome-screen/welcome-screen.component';
+import { ProjectSessionService } from './core/services/project-session.service';
 import {
   INHERIT_MODE_OPTIONS,
   WasmEngineService,
@@ -11,21 +24,30 @@ import { Webgl2ViewportComponent } from './viewport/webgl2-viewport.component';
 @Component({
   selector: 'app-root',
   standalone: true,
-  imports: [TopbarComponent, Webgl2ViewportComponent],
+  imports: [
+    TopbarComponent,
+    WelcomeScreenComponent,
+    NewProjectModalComponent,
+    HelpGuideModalComponent,
+    Webgl2ViewportComponent,
+  ],
   templateUrl: './app.html',
 })
 export class App implements OnInit {
   protected readonly engine = inject(WasmEngineService);
+  protected readonly projectSession = inject(ProjectSessionService);
   protected readonly inheritOptions = INHERIT_MODE_OPTIONS;
   private readonly destroyRef = inject(DestroyRef);
 
   private readonly viewportRef = viewChild(Webgl2ViewportComponent);
+  private readonly newProjectModal = viewChild.required(NewProjectModalComponent);
+  private readonly helpGuideModal = viewChild.required(HelpGuideModalComponent);
   private readonly shortcutsDialogRef = viewChild<ElementRef<HTMLDialogElement>>('shortcutsDialog');
   private readonly aboutDialogRef = viewChild<ElementRef<HTMLDialogElement>>('aboutDialog');
 
   protected readonly workspaceMode = signal<'setup' | 'animate'>('setup');
   protected readonly leftTab = signal<'bones' | 'drawOrder'>('bones');
-  protected readonly idleDemo = signal(true);
+  protected readonly idleDemo = signal(false);
   protected readonly showBones = signal(true);
   protected readonly showLabels = signal(false);
   protected readonly pixelArtMode = signal(false);
@@ -46,7 +68,13 @@ export class App implements OnInit {
       target instanceof HTMLTextAreaElement ||
       Boolean(target?.isContentEditable);
 
-    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'q') {
+    if (isTyping) return;
+    if (document.querySelector('dialog[open]')) return;
+
+    const ctrl = event.ctrlKey || event.metaKey;
+    const key = event.key.toLowerCase();
+
+    if (ctrl && key === 'q') {
       if (isTauriRuntime()) {
         event.preventDefault();
         void import('@tauri-apps/api/window').then(({ getCurrentWindow }) =>
@@ -56,7 +84,37 @@ export class App implements OnInit {
       return;
     }
 
-    if (isTyping) return;
+    // Global shortcuts available on both Welcome screen and Editor
+    if (ctrl && event.shiftKey && key === 'n') {
+      event.preventDefault();
+      this.openNewProject();
+      return;
+    }
+    if (ctrl && key === 'o') {
+      event.preventDefault();
+      void this.onOpenProject();
+      return;
+    }
+    if (!ctrl && key === 'f1') {
+      event.preventDefault();
+      this.openHelpGuide();
+      return;
+    }
+    if (!ctrl && event.key === '?') {
+      event.preventDefault();
+      this.openShortcuts();
+      return;
+    }
+
+    if (!this.projectSession.hasActiveProject()) return;
+
+    if (ctrl && key === 's') {
+      event.preventDefault();
+      void this.projectSession.saveCurrentProject(event.shiftKey);
+      return;
+    }
+
+    if (ctrl) return;
 
     if (event.key === '1') {
       this.setMode('setup');
@@ -64,19 +122,26 @@ export class App implements OnInit {
       this.setMode('animate');
     } else if (event.key === 'Escape') {
       this.engine.selectBone(null);
-    } else if (event.key === 'r' || event.key === 'R') {
+    } else if (key === 'r') {
       this.resetPose();
-    } else if (event.key === '?') {
-      event.preventDefault();
-      this.openShortcuts();
     }
   };
+
+  constructor() {
+    effect(() => {
+      if (typeof document === 'undefined') return;
+      if (!this.projectSession.hasActiveProject()) {
+        document.title = 'Animatron — Inicio';
+        return;
+      }
+      const prefix = this.projectSession.hasUnsavedChanges() ? '● ' : '';
+      document.title = `${prefix}${this.projectSession.projectName()} — Animatron`;
+    });
+  }
 
   async ngOnInit(): Promise<void> {
     window.addEventListener('keydown', this.onKeyDown);
     this.destroyRef.onDestroy(() => window.removeEventListener('keydown', this.onKeyDown));
-
-    await this.engine.init();
 
     if (isTauriRuntime()) {
       try {
@@ -87,6 +152,36 @@ export class App implements OnInit {
         this.tauriHostStatus.set('Tauri v2 conectado');
       }
     }
+  }
+
+  protected openNewProject(): void {
+    this.newProjectModal().open();
+  }
+
+  protected onProjectCreated(): void {
+    this.idleDemo.set(false);
+    this.workspaceMode.set('setup');
+    this.showDopesheet.set(false);
+  }
+
+  protected async onOpenProject(): Promise<void> {
+    const res = await this.projectSession.openProjectViaDialog();
+    if (res.ok) {
+      this.idleDemo.set(false);
+      this.workspaceMode.set('setup');
+    }
+  }
+
+  protected async onOpenDemo(): Promise<void> {
+    await this.projectSession.openDemoProject();
+    this.workspaceMode.set('setup');
+    this.showDopesheet.set(false);
+    this.idleDemo.set(true);
+  }
+
+  protected onGoWelcome(): void {
+    this.idleDemo.set(false);
+    this.projectSession.closeToWelcome();
   }
 
   protected setMode(mode: 'setup' | 'animate'): void {
@@ -118,6 +213,10 @@ export class App implements OnInit {
 
   protected fitView(): void {
     this.viewportRef()?.fitView();
+  }
+
+  protected openHelpGuide(sectionId?: string): void {
+    this.helpGuideModal().open(sectionId);
   }
 
   protected openShortcuts(): void {
@@ -162,11 +261,13 @@ export class App implements OnInit {
       field === 'scaleX' ? val : bone.scaleX,
       field === 'scaleY' ? val : bone.scaleY,
     );
+    this.projectSession.markDirty();
   }
 
   protected updateBoneInherit(bone: BoneProjection, event: Event): void {
     const code = Number((event.target as HTMLSelectElement).value);
     this.engine.setBoneInherit(bone.index, code);
+    this.projectSession.markDirty();
   }
 
   protected inheritCodeOf(bone: BoneProjection): number {
