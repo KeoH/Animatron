@@ -137,7 +137,7 @@ pnpm run build:editor
 pnpm run build:tauri
 
 # Build Linux installers explicitly (.deb, .rpm, .AppImage)
-pnpm --filter @animatron/editor tauri build -- --bundles deb,rpm,appimage
+pnpm --filter @animatron/editor tauri build --bundles deb,rpm,appimage
 ```
 
 ---
