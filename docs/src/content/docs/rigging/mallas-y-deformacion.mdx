@@ -1,0 +1,74 @@
+---
+title: Mallas 2D (Meshes), Pesos y FFD
+description: Deformación orgánica de sprites, generación de topología 2D, pintura de pesos multi-hueso y efecto 2.5D.
+---
+
+import { Badge, Steps, Aside } from '@astrojs/starlight/components';
+
+Mientras que el rigging *cutout* puro rota y escala rectángulos rígidos (dejando visibles las costuras en codos, rodillas o cuellos si no se disimulan en el arte), las **Mallas 2D (*Meshes*)** permiten doblar una única pieza continua de arte de forma suave, crear ropa flexible y simular rotaciones faciales **2.5D** convincentes.
+
+## Creación y Edición de Topología 2D <Badge text="Fase 2" variant="note" />
+
+Convertir un `Region Attachment` en un `Mesh Attachment` habilita el modo de edición de malla (*Edit Mesh*):
+
+<Steps>
+
+1. **Trazado automático de silueta (*Auto-Trace Contour*)**
+   Algoritmo de detección de bordes sobre el canal alfa de la textura (ej. *Marching Squares* + simplificación poligonal *Ramer-Douglas-Peucker*) con controles deslizantes para:
+   - **Detalle de contorno:** Número de vértices perimetrales.
+   - **Margen de expansión (*Alpha Padding*):** Cuántos píxeles hacia fuera del borde opaco se coloca el casco poligonal para no recortar píxeles semitransparentes del antialiasing.
+
+2. **Vértices y Aristas Internas (*Internal Vertices & Edges*)**
+   Herramientas manuales para insertar vértices interiores y **forzar aristas estructurales** (*Constrained Edges*). Por ejemplo, en un rostro o un codo, forzar una línea de pliegue asegura que los triángulos se doblen por la articulación correcta y no se colapsen en diagonal.
+
+3. **Triangulación Delaunay Restringida (*Constrained Delaunay Triangulation — CDT*)**
+   Cada vez que se añade, mueve o elimina un vértice, el editor recalcula instantáneamente la malla triangular óptima respetando el perímetro cóncavo y las aristas internas forzadas.
+
+4. **Generadores de cuadrícula (*Grid / Subdivide*)**
+   Generación automática de mallas regulares subdivididas (ej. cuadrícula `8x4`) ideal para capas, cintas, banderas o superficies rectangulares que se curvarán uniformemente.
+
+</Steps>
+
+---
+
+## Ventajas de Fill-Rate (Recorte Poligonal Ajustado)
+
+Incluso cuando una malla **no se deforma** (vinculada al 100 % a un único hueso), recortar el espacio transparente alrededor de un sprite irregular (como una espada en diagonal o un ala grande) reduce drásticamente el *overdraw* de píxeles transparentes en GPUs móviles y consolas portátiles, además de permitir empaquetado poligonal en el Texture Atlas.
+
+---
+
+## Skinning 2D y Pintura de Pesos (*Weights*) <Badge text="Fase 2" variant="note" />
+
+Permite vincular los vértices de una malla a una lista de `N` huesos influyentes mediante *Linear Blend Skinning* (LBS) —y opcionalmente *Dual Quaternion Skinning* (DQS) <Badge text="Fase 3 / Pro" variant="tip" /> para evitar pérdida de volumen al torcer articulaciones más de 90°—.
+
+Para cada vértice `v`, su posición mundial `P(v)` se calcula como la suma ponderada de sus posiciones locales transformadas por la matriz mundial `Mᵢ` de cada hueso influyente `i`:
+
+```txt
+P(v) = ∑ (wᵢ × Mᵢ × pᵥ,ᵢ)   donde   ∑ wᵢ = 1.0   (i = 1..k)
+```
+
+### Herramientas del Panel de Pesos:
+- **Bind y Auto-Weights:** Asignación automática inicial de pesos basada en distancia geodésica dentro de la malla (*Heat Diffusion / Bone Glow*) para que un brazo izquierdo nunca reciba influencia accidental de la pierna o del torso lejano a través del vacío.
+- **Pincel de Pesos (*Weight Brush*):** Modos `Add`, `Subtract`, `Replace`, `Smooth` (promediar con vértices vecinos) con radio, dureza y presión de tableta gráfica configurables.
+- **Visualización de Mapa de Calor / Sectores (*Pie Charts*):** Mostrar cada vértice como un pequeño gráfico circular coloreado con los colores de los huesos que lo controlan, permitiendo detectar al instante un peso residual del `1%` olvidado en un hueso incorrecto.
+- **Prune (Limpieza de pesos pequeños):** Eliminar automáticamente influencias menores a un umbral (ej. `< 0.01`) y renormalizar a `1.0`, limitando opcionalmente a un máximo de 4 huesos por vértice para máxima velocidad en shaders GPU.
+- **Weld / Copy Weights:** Copiar pesos de una malla base (ej. el cuerpo desnudo) a una malla superpuesta (ej. una camisa o armadura con distinta topología) por proximidad espacial.
+
+---
+
+## Deformación Libre por Fotograma (*FFD / Vertex Deform*) <Badge text="Fase 2" variant="note" />
+
+Además de moverse mediante huesos, el animador puede seleccionar vértices individuales o con selección proporcional (*Soft Selection / Falloff*) en modo *Animate* y desplazarlos directamente para grabar una pista `Deform`:
+
+- **Casos de uso:** Parpadeos orgánicos, sonrisas y visemas faciales, inflado de mejillas, impacto elástico en un frame concreto (*smear frames*), o corrección puntual de una articulación doblada (*corrective shapes*).
+- **Herramientas de edición rápida de FFD:** Pincel de esculpido 2D (*Grab / Push / Pinch / Smooth*) inspirado en herramientas de modelado para retocar siluetas sin mover vértice a vértice.
+
+<Aside type="tip" title="Buena práctica recomendada en la UI">
+Las pistas de FFD puro almacenan un array de desplazamientos `Δx, Δy` por cada vértice en cada keyframe, lo que encarece la memoria y dificulta reutilizar animaciones entre distintos *Skins*. El editor debe fomentar el uso de **Huesos de Control Facial + Pesos** como mecanismo primario (reutilizable entre skins y mezclable en pistas) y reservar FFD para retoques finos.
+</Aside>
+
+---
+
+## Meshes Vinculadas (*Linked Meshes*) <Badge text="Fase 2" variant="note" />
+
+Cuando un personaje tiene 10 armaduras o expresiones equivalentes en distintas *Skins* con las mismas dimensiones de recorte, una **Linked Mesh** hereda la topología de vértices, aristas, pesos de huesos y pistas de deformación de una malla maestra (*Parent Mesh*), cambiando únicamente la textura que pinta. Si el rigger mejora la topología de la malla maestra, todas las skins vinculadas se actualizan instantáneamente.

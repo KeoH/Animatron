@@ -1,0 +1,93 @@
+---
+title: Stack y Frontera Zero-Copy (Rust + Tauri + Angular 22)
+description: Arquitectura técnica híbrida entre Rust nativo, WebAssembly, Tauri 2 y Angular 22 Zoneless con WebGL2.
+---
+
+import { Badge, Aside, Card, CardGrid } from '@astrojs/starlight/components';
+
+La arquitectura de **Animatron** está diseñada alrededor de tres metas innegociables: **latencia cero en el viewport (`120–240 FPS`)**, **cero duplicación del modelo de datos/matemáticas** entre el editor y los runtimes de videojuegos, y **ergonomía moderna de escritorio** sobre Linux, Windows y macOS.
+
+## Resumen de Decisiones Arquitectónicas
+
+| Dimensión | Decisión Adoptada | Motivación Técnica |
+| :--- | :--- | :--- |
+| **Host de Escritorio** | **Tauri v2 (Rust `1.99+`)** | Binarios ligeros, acceso nativo al sistema de archivos, *file watchers* (`notify`) y diálogos del SO sin el peso de Electron. |
+| **Frontera de Cómputo y Render** | **Híbrido Zero-Copy (`Rust → WASM` en WebView)** | Ejecutar `animatron-core` y `animatron-editor-core` en WASM dentro del proceso del WebView elimina la serialización IPC en cada fotograma durante el arrastre de ratón a `120–240 Hz`. |
+| **Viewport 2D** | **WebGL2 propio (TS/GLSL) + Capa Vectorial de Gizmos** | Lee `Float32Array` directamente desde la memoria lineal de WASM sin copias, soporta shaders a medida (*Premultiplied Alpha*, *Tint Black*) y ofrece compatibilidad universal en Linux (`WebKitGTK`). |
+| **Framework UI** | **Angular 22+ Zoneless + Signals + CDK + Tailwind v4** | Detección de cambios reactiva granular mediante *Signals*, primitivas *headless* de `@angular/cdk` y sistema de diseño oscuro de alta densidad (`22–24px`). |
+| **Fuente de Verdad y Undo/Redo** | **Rust (`animatron-editor-core` en WASM)** | Modelo basado en transacciones de comandos (`Command::apply` / `undo`) con coalescencia de arrastre; proyecta vistas inmutables ligeras hacia Angular Signals. |
+| **Dopesheet y Curvas** | **Híbrido Angular DOM + `<canvas>` 2D HiDPI** | Cabeceras de pistas con botones HTML a la izquierda sincronizadas con una rejilla temporal y curvas Bézier dibujadas en `Canvas2D` para zoom/scrubbing instantáneo con miles de claves. |
+| **Sistema de Coordenadas** | **Cartesiano `Y-Up` (`+Y` arriba, `+X` derecha, grados CCW)** | Origen `(0,0)` en los pies del personaje; los arcos de salto suben visualmente en el editor de curvas y la trigonometría coincide con Spine/Unity. |
+
+---
+
+## Flujo de Datos en Tiempo de Ejecución
+
+```mermaid
+flowchart TB
+    subgraph WebView["Proceso WebView (Angular 22+ Zoneless)"]
+        UI["Paneles Angular 22 (Signals + CDK + Tailwind v4)"]
+        Timeline["Dopesheet y Graph Editor (DOM + Canvas2D HiDPI)"]
+        Viewport["Renderizador WebGL2 + Gizmos (Zero-Copy, 120-240 FPS)"]
+        EditorCore["animatron-editor-core (Rust WASM: Estado + Undo/Redo)"]
+        Core["animatron-core (Rust WASM: Pose Y-Up + Curvas + Vértices)"]
+
+        UI -- "Comandos" --> EditorCore
+        Timeline -- "Edición de Claves" --> EditorCore
+        Viewport -- "Drag Transactions" --> EditorCore
+        EditorCore -- "Proyecciones y Dirty Flags" --> UI
+        EditorCore -- "Evaluar Pose" --> Core
+        Core == "Memoria Lineal WASM (Float32Array)" ==> Viewport
+        EditorCore == "Lectura de Pistas y Curvas" ==> Timeline
+    end
+
+    subgraph TauriHost["Proceso Nativo Tauri v2 (Rust Host)"]
+        IO["Persistencia Atómica (project.animproj + animations/*.json)"]
+        Watcher["File Watcher notify (Hot-Reload < 100 ms)"]
+        Packer["Texture Atlas Packer (rayon) y CLI Headless"]
+    end
+
+    EditorCore <-->|"Tauri IPC"| IO
+    Watcher -->|"Evento textura modificada"| Viewport
+    IO -.-> Packer
+```
+
+### Ciclo de Coalescencia durante el Arrastre (*Drag Transactions*)
+
+```mermaid
+sequenceDiagram
+    participant V as Viewport WebGL2 (120-240 Hz)
+    participant E as animatron-editor-core (WASM)
+    participant C as animatron-core (WASM)
+    participant U as Angular Signals (Inspector)
+
+    V->>E: begin_transaction("Rotar hueso")
+    loop Mientras se arrastra el ratón (cada fotograma)
+        V->>E: update_preview(boneId, deltaAngle)
+        E->>C: compute_world_transforms() & build_vertices()
+        C-->>V: Vista Float32Array directa (0 copias)
+        E-->>U: Proyección numérica actualizada
+    end
+    V->>E: commit_transaction()
+    Note over E: Consolida los N frames en 1 único comando Undo/Redo
+```
+
+---
+
+## Separación Estricta de Crates en Rust
+
+<CardGrid>
+	<Card title="animatron-core" icon="rocket">
+		<Badge text="Runtime Puro" variant="success" /> Sin dependencias del editor ni del sistema operativo (`no_std` friendly). Contiene el modelo inmutable (`SkeletonData`), estado de instancia (`Skeleton`, `AnimationState`), interpolación Bézier, modos de herencia de huesos y generador de buffers de vértices planos. Es exactamente el mismo crate que usarán el **Runtime Web (WASM)** y **Godot 4 (GDExtension)**.
+	</Card>
+	<Card title="animatron-editor-core" icon="pencil">
+		<Badge text="Estado Editable" variant="note" /> Envuelve `animatron-core` añadiendo el árbol editable del proyecto, validación de invariantes (nombres únicos, prevención de ciclos en padres), pila determinista `Undo/Redo` con transacciones agrupadas durante el arrastre de gizmos, compensación de huesos y el puente `wasm-bindgen` hacia TypeScript.
+	</Card>
+	<Card title="animatron-io / packer" icon="database">
+		<Badge text="Nativo & CLI" variant="tip" /> Utilidades compartidas entre el backend de Tauri y la futura herramienta de línea de comandos (`animatron-cli`): lectura/escritura determinista en disco para Git, escaneo de dimensiones/recortes PNG y empaquetado de Texture Atlas.
+	</Card>
+</CardGrid>
+
+<Aside type="tip" title="Coalescencia de transacciones en el arrastre (Drag Transactions)">
+Cuando el usuario arrastra un hueso durante `0.5s` a `120 Hz`, el viewport envía `60` mutaciones en vivo (`begin_transaction` → `update_preview` × 60 → `commit_transaction`) para refrescar los vértices a tiempo real, pero la pila `Undo/Redo` consolida toda la operación en **un único comando atómico** al soltar el botón del ratón.
+</Aside>

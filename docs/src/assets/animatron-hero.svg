@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 320" fill="none">
+  <defs>
+    <linearGradient id="meshGrad" x1="40" y1="40" x2="280" y2="280" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#6366f1" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#06b6d4" stop-opacity="0.08"/>
+    </linearGradient>
+    <linearGradient id="boneGrad" x1="70" y1="240" x2="245" y2="75" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#818cf8"/>
+      <stop offset="100%" stop-color="#22d3ee"/>
+    </linearGradient>
+  </defs>
+  <!-- Wireframe Mesh Background -->
+  <polygon points="60,90 165,45 265,95 250,215 155,275 65,215" fill="url(#meshGrad)" stroke="#6366f1" stroke-width="1.5" stroke-dasharray="4 4"/>
+  <line x1="60" y1="90" x2="160" y2="160" stroke="#6366f1" stroke-opacity="0.35" stroke-width="1.2"/>
+  <line x1="165" y1="45" x2="160" y2="160" stroke="#6366f1" stroke-opacity="0.35" stroke-width="1.2"/>
+  <line x1="265" y1="95" x2="160" y2="160" stroke="#6366f1" stroke-opacity="0.35" stroke-width="1.2"/>
+  <line x1="250" y1="215" x2="160" y2="160" stroke="#6366f1" stroke-opacity="0.35" stroke-width="1.2"/>
+  <line x1="155" y1="275" x2="160" y2="160" stroke="#6366f1" stroke-opacity="0.35" stroke-width="1.2"/>
+  <line x1="65" y1="215" x2="160" y2="160" stroke="#6366f1" stroke-opacity="0.35" stroke-width="1.2"/>
+
+  <!-- Motion Curve (Bezier Arc) -->
+  <path d="M 75 235 C 95 110, 175 75, 240 85" stroke="#f59e0b" stroke-width="2.5" stroke-dasharray="6 5" fill="none"/>
+
+  <!-- Skeletal Bone 1 (Root -> Mid) -->
+  <polygon points="85,230 102,198 160,160 128,216" fill="url(#boneGrad)" fill-opacity="0.85" stroke="#e0e7ff" stroke-width="2" stroke-linejoin="round"/>
+  <!-- Skeletal Bone 2 (Mid -> Tip/IK) -->
+  <polygon points="160,160 176,128 240,85 192,144" fill="url(#boneGrad)" fill-opacity="0.95" stroke="#e0e7ff" stroke-width="2" stroke-linejoin="round"/>
+
+  <!-- Joints -->
+  <circle cx="85" cy="230" r="11" fill="#1e1b4b" stroke="#818cf8" stroke-width="3.5"/>
+  <circle cx="85" cy="230" r="4" fill="#a5b4fc"/>
+  <circle cx="160" cy="160" r="10" fill="#1e1b4b" stroke="#38bdf8" stroke-width="3.5"/>
+  <circle cx="160" cy="160" r="3.5" fill="#bae6fd"/>
+
+  <!-- IK Target Crosshair + Keyframe Diamond -->
+  <polygon points="240,67 258,85 240,103 222,85" fill="#f59e0b" stroke="#fef3c7" stroke-width="2.5"/>
+  <line x1="240" y1="56" x2="240" y2="114" stroke="#fbbf24" stroke-width="2"/>
+  <line x1="211" y1="85" x2="269" y2="85" stroke="#fbbf24" stroke-width="2"/>
+</svg>

@@ -1,0 +1,94 @@
+---
+title: Formatos de Datos, Spritesheets y Vídeo
+description: Especificación abierta del proyecto para Git, formatos de exportación JSON y Binario, renderizado rasterizado y automatización CLI.
+---
+
+import { Badge, Tabs, TabItem, Aside } from '@astrojs/starlight/components';
+
+Una herramienta moderna de desarrollo de videojuegos debe integrarse limpiamente en sistemas de control de versiones (**Git**) y pipelines de Integración Continua (**CI/CD**).
+
+## 1. Formato de Proyecto Amigable con Git <Badge text="MVP" variant="success" />
+
+A diferencia de formatos binarios opacos (como `.spine` o `.scml` gigantes de decenas de miles de líneas desordenadas) que provocan conflictos irresolubles cuando dos animadores trabajan en el mismo personaje:
+
+- **Proyecto Estructurado basado en Texto Determinista (`.animproj`):**
+  - Claves JSON ordenadas canónicamente y flotantes redondeados con precisión controlada (`1e-4`) para evitar ruido en `git diff`.
+  - **Modo Directorio Desglosado opcional** <Badge text="Fase 2" variant="note" />: Guarda el esqueleto base en `skeleton.json` y cada animación en su propio fichero `animations/run.json`, `animations/attack_01.json`. Así, un animador puede crear `attack_02` en una rama Git mientras otro retoca `idle` en otra rama con **cero conflictos de fusión (*merge conflicts*)**.
+
+---
+
+## 2. Exportación de Datos Esqueléticos para Runtimes
+
+<Tabs>
+  <TabItem label="JSON Abierto (.anim.json) — MVP">
+    <Badge text="MVP" variant="success" /> Formato auto-documentado con **JSON Schema** público versionado (`schemaVersion: "1.0.0"`). Ideal para depuración, motores web, prototipado rápido y creación sencilla de importadores comunitarios.
+
+    ```json
+    {
+      "header": { "animatron": "0.1.0", "fps": 60, "width": 256, "height": 384 },
+      "bones": [
+        { "name": "root" },
+        { "name": "torso", "parent": "root", "y": 92.5, "length": 80 }
+      ],
+      "slots": [
+        { "name": "body", "bone": "torso", "attachment": "body_idle" }
+      ],
+      "skins": {
+        "default": {
+          "body": {
+            "body_idle": { "type": "region", "path": "hero/torso", "width": 96, "height": 110 }
+          }
+        }
+      },
+      "animations": {
+        "idle": {
+          "bones": {
+            "torso": {
+              "translateY": [
+                { "time": 0.0, "value": 0.0, "curve": [0.33, 0.0, 0.67, 1.0] },
+                { "time": 0.5, "value": -4.0, "curve": [0.33, 0.0, 0.67, 1.0] },
+                { "time": 1.0, "value": 0.0 }
+              ]
+            }
+          }
+        }
+      }
+    }
+    ```
+  </TabItem>
+  <TabItem label="Binario Compacto (.animb) — Fase 2">
+    <Badge text="Fase 2" variant="note" /> Serialización binaria densa con tabla de cadenas deduplicadas (*String Table*) y enteros de longitud variable (*Varint*):
+    - **Tamaño entre `3x` y `8x` menor** que el JSON equivalente (crítico cuando hay decenas de mallas con pesos y FFD).
+    - **Carga instantánea sin *parsing* de texto (`Zero-alloc` / lectura secuencial directa):** Evita tirones de recolector de basura (*GC spikes*) al instanciar enemigos en mitad de una partida en C# (Unity/Godot) o móviles.
+  </TabItem>
+</Tabs>
+
+---
+
+## 3. Exportación Rasterizada (Spritesheets, Secuencias y Vídeo)
+
+Incluso si el motor objetivo no usa el runtime esquelético, Animatron sirve como un generador rapidísimo de hojas de sprites tradicionales:
+
+- **Secuencia de PNGs y Hoja de Sprites (*Spritesheet*)** <Badge text="MVP" variant="success" />:
+  - Recorte automático del área delimitadora (*Bounding Box*) común a todas las animaciones o por frame con metadatos JSON compatibles con **Aseprite / TexturePacker / Phaser / Godot SpriteFrames**.
+  - Selección de FPS de salida (`12`, `24`, `30`, `60`), fondo transparente y sobremuestreo (*Supersampling 2x/4x*) o modo Pixel-Perfect sin antialiasing.
+- **GIF Animado / WebP / APNG** <Badge text="Fase 2" variant="note" />: Previsualización instantánea para compartir avances en Discord, GitHub PRs o redes sociales.
+- **Vídeo WebM (con canal Alfa VP9) y MP4 (H.264)** <Badge text="Fase 3 / Pro" variant="tip" />: Con desenfoque de movimiento (*Sub-frame Motion Blur*) opcional para cinemáticas y tráilers promocionales.
+
+---
+
+## 4. Interfaz de Línea de Comandos (CLI Headless) <Badge text="Fase 2" variant="note" />
+
+Todo lo que el usuario puede exportar haciendo clic en un menú debe poder ejecutarse sin abrir ventana gráfica desde scripts de build o GitHub Actions:
+
+```bash
+animatron export hero.animproj \
+  --format binary \
+  --pack-atlas \
+  --scale 1.0,0.5 \
+  --out ./game/assets/characters/hero/
+```
+
+<Aside type="tip" title="Interoperabilidad e Importadores de Migración">
+Ofrecer un **importador desde JSON de Spine (`.json`) y Spriter (`.scml` / `.scon`)** <Badge text="Fase 3 / Pro" variant="tip" /> reducirá enormemente la barrera de adopción para estudios que ya cuentan con bibliotecas de personajes antiguos y desean migrar a un flujo de trabajo abierto.
+</Aside>

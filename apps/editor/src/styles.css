@@ -1,0 +1,198 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: dark;
+
+  /* Unified obsidian/slate surface hierarchy (matching Spritarium & Celari) */
+  --bg-app: #0d1017;
+  --bg-panel: #131722;
+  --bg-surface: #1a2030;
+  --bg-surface-hover: #242c3d;
+  --bg-surface-active: #2b354a;
+  --bg-input: #0e121b;
+
+  --border-subtle: #232a3b;
+  --border-strong: #333d54;
+
+  --text-primary: #e6edf3;
+  --text-secondary: #8b949e;
+  --text-muted: #5b6576;
+
+  /* Animatron signature accents */
+  --accent: #6366f1;
+  --accent-hover: #818cf8;
+  --accent-dim: rgba(99, 102, 241, 0.18);
+  --accent-border: rgba(99, 102, 241, 0.48);
+
+  --info: #22d3ee;
+  --info-dim: rgba(34, 211, 238, 0.14);
+  --info-border: rgba(34, 211, 238, 0.38);
+
+  --amber: #f59e0b;
+  --amber-dim: rgba(245, 158, 11, 0.16);
+  --amber-border: rgba(245, 158, 11, 0.45);
+
+  --danger: #ef4444;
+  --danger-dim: rgba(239, 68, 68, 0.16);
+
+  --font-sans: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --scrollbar-thumb: #4b5570;
+  --scrollbar-track: #141720;
+
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 10px;
+
+  /* Backwards-compatible aliases */
+  --surface-bg: var(--bg-app);
+  --surface-panel: var(--bg-panel);
+  --surface-elevated: var(--bg-surface);
+  --surface-border: var(--border-subtle);
+  --accent-primary: var(--accent);
+  --accent-cyan: var(--info);
+  --accent-amber: var(--amber);
+
+  accent-color: var(--accent);
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+}
+
+html,
+body,
+app-root {
+  display: block;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  background-color: var(--bg-app);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  -webkit-font-smoothing: antialiased;
+}
+
+input,
+textarea,
+select {
+  user-select: text;
+}
+
+button:focus-visible,
+input:focus-visible,
+select:focus-visible {
+  outline: 2px solid var(--accent-hover);
+  outline-offset: 1px;
+}
+
+/* Modern scrollbar styling with WebKit fallback */
+.studio-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+}
+
+@supports not (scrollbar-color: auto) {
+  .studio-scroll {
+    scrollbar-width: auto;
+  }
+
+  .studio-scroll::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  .studio-scroll::-webkit-scrollbar-thumb {
+    background: var(--scrollbar-thumb);
+    border-radius: 4px;
+  }
+
+  .studio-scroll::-webkit-scrollbar-track {
+    background: var(--scrollbar-track);
+  }
+}
+
+/* Native modal dialog rules (Modern Web Guidance) */
+dialog.studio-dialog {
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--bg-panel);
+  color: var(--text-primary);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+  max-width: min(92vw, 520px);
+  width: 100%;
+  margin: auto;
+}
+
+dialog.studio-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+dialog.studio-dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog.studio-dialog::backdrop {
+  background: rgba(6, 8, 13, 0.72);
+  backdrop-filter: blur(4px);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+/* Native Popover application menus (Modern Web Guidance, unscoped for @starting-style & top-layer) */
+@supports not selector(:popover-open) {
+  [popover]:not(.\:popover-open) {
+    display: none;
+  }
+}
+
+.app-menu-popover {
+  margin: 0;
+  padding: 4px;
+  min-width: 236px;
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55), 0 2px 6px rgba(0, 0, 0, 0.35);
+  overflow: visible;
+}
+
+@supports (position-area: block-end) {
+  .app-menu-popover {
+    inset: auto;
+    position-area: block-end span-inline-end;
+    margin-block-start: 4px;
+    position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+  }
+}
+
+@supports not (position-area: block-end) {
+  .app-menu-popover {
+    position: fixed;
+    inset: auto;
+    margin: 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .app-menu-popover {
+    transition: opacity 110ms ease-out, overlay 110ms allow-discrete, display 110ms allow-discrete;
+  }
+
+  [role='menubar']:has(> [popover]:popover-open) > [popover] {
+    transition: none;
+  }
+
+  @starting-style {
+    .app-menu-popover:popover-open {
+      opacity: 0;
+    }
+  }
+}
+
+.app-menu-popover:is(:popover-open, .\:popover-open) {
+  opacity: 1;
+}

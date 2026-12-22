@@ -1,0 +1,35 @@
+---
+title: Audio, Sincronización y Referencias
+description: Pistas de sonido con forma de onda para sincronización labial y musical, e imágenes o vídeos guía en el viewport.
+---
+
+import { Badge, Aside } from '@astrojs/starlight/components';
+
+Sincronizar golpes con efectos de sonido contundentes, coreografiar jefes finales al ritmo de la música (*rhythm games*) o animar diálogos expresivos requiere soporte audiovisual directo en la línea de tiempo.
+
+## Pistas de Audio y Forma de Onda (*Waveform*) <Badge text="Fase 3 / Pro" variant="tip" />
+
+- **Visualización de espectrograma / forma de onda en la Dopesheet:** Renderiza los picos de amplitud de archivos `.wav`, `.ogg` o `.mp3` debajo de las pistas de fotogramas clave para identificar visualmente el ataque exacto de un tambor, un espadazo o cada sílaba de voz.
+- **Audio Scrubbing:** Al arrastrar manualmente el cabezal de tiempo (*playhead*) hacia delante o atrás fotograma a fotograma, reproduce fragmentos cortos de `30–50 ms` de audio para clavar fonemas (*lip-sync*) con precisión de 1 frame.
+- **Control independiente por pista de audio:** Volumen, paneo estéreo, silencio (*Mute*) y offset temporal sin alterar el archivo de sonido original.
+
+---
+
+## Asistencia para Lip-Sync (Visemas) <Badge text="Fase 3 / Pro" variant="tip" />
+
+Combinando el sistema de intercambio de adjuntos de un slot `mouth` con las pistas de audio:
+- **Selector visual de Visemas (*Mouth Chart Picker*):** Pequeña paleta flotante con miniaturas de las formas de boca (`neutral`, `A`, `E`, `I`, `O`, `U`, `M/B/P`, `F/V`, `L`, `smile`) para insertar claves haciendo clic sobre el dibujo mientras avanza el audio, en vez de buscar nombres en una lista desplegable.
+- **Integración opcional con Rhubarb Lip Sync / análisis fonético offline:** Generación automática de un borrador inicial de claves de boca a partir de un clip de voz `.wav` que el animador puede pulir después.
+
+---
+
+## Imágenes y Vídeos de Referencia en el Viewport
+
+- **Imágenes Guía Estáticas (*Background / Foreground Reference*)** <Badge text="MVP" variant="success" />:
+  - Colocar el *concept art* o la hoja de diseño completa del personaje detrás del rig en modo *Setup* (con opacidad regulable y bloqueo de clic) para alinear proporciones y articulaciones al milímetro.
+- **Secuencias y Vídeos de Referencia (*Rotoscoping / Motion Reference*)** <Badge text="Fase 3 / Pro" variant="tip" />:
+  - Cargar un vídeo `.mp4`/`.webm` o GIF de referencia (por ejemplo, un actor real dando una patada giratoria o un boceto *rough* dibujado a mano en 2D) sincronizado con el fotograma actual de la línea de tiempo, acoplado a una esquina del viewport o semitransparente detrás del esqueleto.
+
+<Aside type="note" title="Rutas relativas portátiles">
+Tanto los clips de audio de prueba como las imágenes/vídeos de referencia deben guardarse con **rutas relativas al proyecto** y marcarse claramente como *Editor-Only* para que nunca se incluyan por accidente en el atlas o archivo binario final del videojuego.
+</Aside>

@@ -1,0 +1,64 @@
+---
+title: Plan de Implementación del MVP (Hitos M0 – M6)
+description: Hoja de ruta ejecutable paso a paso para construir el MVP completo de Animatron en entregas verticales verificables.
+---
+
+import { Steps, Badge, Aside } from '@astrojs/starlight/components';
+
+En lugar de construir capas horizontales aisladas durante meses sin ver nada en pantalla, el desarrollo del MVP se divide en **7 Hitos Verticales (`M0` a `M6`)**. Al finalizar cada hito existe un entregable compilable, testeable y demostrable.
+
+```mermaid
+flowchart LR
+    M0["M0: Monorepo y Puente WASM"] --> M1["M1: animatron-core y Viewport WebGL2"]
+    M1 --> M2["M2: Modo Setup, Gizmos y Undo/Redo"]
+    M2 --> M3["M3: Proyecto Git-Friendly y Hot-Reload"]
+    M2 --> M4["M4: Modo Animate y Dopesheet"]
+    M3 --> M6["M6: Exportadores y Runtime Web"]
+    M4 --> M5["M5: Graph Editor y Curvas Bézier"]
+    M5 --> M6
+    M6 -.-> F2["Fase 2: Meshes, IK, Skins y Godot 4"]
+```
+
+<Steps>
+
+1. **Hito M0 — Cimientos del Monorepo y Puente Zero-Copy** <Badge text="Base" variant="default" />
+
+   - Configurar `pnpm-workspace.yaml` y `Cargo.toml` raíz integrando `crates/animatron-core`, `crates/animatron-editor-core`, `crates/animatron-io`, `packages/wasm-bridge` y `apps/editor` (Angular 22 Zoneless + Tailwind v4 + Angular CDK + Tauri v2).
+   - Configurar compilación de `animatron-editor-core` a WASM (`wasm-pack`) y prueba de humo: Rust genera un buffer de vértices de prueba en memoria lineal y Angular lo dibuja en un `<canvas>` WebGL2 dentro de la ventana nativa de Tauri a tasa nativa de refresco.
+
+2. **Hito M1 — Núcleo Esquelético (`animatron-core`) y Viewport WebGL2** <Badge text="Core" variant="success" />
+
+   - Implementar en `animatron-core` el modelo `BoneData` / `Bone`, modos de herencia (`Normal`, `OnlyTranslation`, `NoScale`, `NoRotationOrReflection`, `NoScaleOrReflection`), `Slot` (*Draw Order*, RGBA, modos de fusión `Normal`/`Additive`/`Multiply`) y `RegionAttachment` en coordenadas `Y-Up`.
+   - Construir el renderizador WebGL2 con *batching* automático de sprites, cámara 2D (pan, zoom al cursor, rejilla, ejes de suelo `(0,0)`, selector `Linear` vs `Nearest` para Pixel Art) y capa vectorial para dibujar huesos, articulaciones y nombres.
+   - Cobertura de tests unitarios en Rust verificando matrices de transformación y herencia.
+
+3. **Hito M2 — Modo `Setup`, Herramientas de Rigging y `Undo/Redo`** <Badge text="Rigging" variant="success" />
+
+   - Implementar `animatron-editor-core` con el sistema de Comandos (`CreateBone`, `DeleteBone`, `ReparentBone`, `SetBoneTransform`, `CreateSlot`, `AssignRegion`, `ReorderDrawOrder`) y transacciones agrupadas de `Undo/Redo` (`Ctrl+Z` / `Ctrl+Y`).
+   - Construir la UI del layout `Setup` en Angular 22: Árbol Jerárquico con buscador y filtros, Inspector con *scrubbable numeric inputs*, gizmos interactivos en el viewport (`Crear Hueso` arrastrando, `Mover`, `Rotar`, `Escalar`) y botones de **compensación de hijos/imágenes**.
+
+4. **Hito M3 — Persistencia en Disco, Proyecto Git-Friendly y Hot-Reload** <Badge text="I/O" variant="success" />
+
+   - Implementar en `animatron-io` y comandos de Tauri la creación, apertura y guardado atómico de carpetas de proyecto (`project.animproj` + `animations/*.json` + `images/`), historial de proyectos recientes y autoguardado de recuperación.
+   - Integrar el protocolo de assets locales de Tauri para cargar texturas en WebGL2 y activar `notify` en Rust sobre `images/` para **recarga en caliente (`<100 ms`)** al editar PNGs externamente, más soporte de imágenes guía de referencia en segundo plano.
+
+5. **Hito M4 — Motor de Animación, Modo `Animate` y Dopesheet** <Badge text="Animación" variant="note" />
+
+   - Añadir en `animatron-core` las pistas de animación por canal (`Rotate`, `TranslateX/Y`, `ScaleX/Y`, `Slot Color`, `Slot Attachment`, `Draw Order`), evaluación de `AnimationState` y reproducción en bucle / velocidad variable.
+   - Conmutador estricto `Setup` ↔ `Animate` en la UI, modo `Auto-Key` vs clave manual (`K`), y construcción de la **Dopesheet híbrida** (columna Angular + rejilla `Canvas2D` HiDPI) con selección por caja, escalado temporal de bloques y **Onion Skinning** configurable en el viewport.
+
+6. **Hito M5 — Editor de Curvas (*Graph Editor*) e Interpolación Bézier** <Badge text="Curvas" variant="note" />
+
+   - Implementar evaluador cúbico Bézier exacto en `animatron-core` junto con tramos `Stepped` y `Linear`.
+   - Construir el panel **Graph Editor** sobre `Canvas2D` con manejadores de tangentes (`Auto`, `Aligned`, `Broken`, `Flat`), vista normalizada `[0..1]` para comparar canales dispares y barra de *presets* rápidos de *easing*.
+
+7. **Hito M6 — Exportadores (`.anim.json` + Spritesheet) y Runtime Web Oficial** <Badge text="End-to-End" variant="tip" />
+
+   - Implementar exportación a `.anim.json` (con JSON Schema público v1.0) y renderizado fuera de pantalla a **Secuencia PNG + Hoja de Sprites (*Spritesheet*)** con metadatos compatibles con motores 2D.
+   - Extraer y publicar el paquete `@animatron/web` en `runtimes/web/` junto con un personaje de ejemplo completo (*Sample Hero Rig*) demostrando el flujo completo desde los PNGs sueltos hasta su control interactivo en tiempo real.
+
+</Steps>
+
+<Aside type="tip" title="Puente directo hacia la Fase 2 tras M6">
+Con `M6` terminado, la arquitectura ya deja preparadas las interfaces en `animatron-core` para incorporar en la **Fase 2**: `MeshAttachment` (pesos + FFD), `IkConstraint` (1 y 2 huesos), `Skins` combinables, empaquetador nativo de Texture Atlas en `animatron-io` y el binding `GDExtension` en Rust para **Godot 4**.
+</Aside>
