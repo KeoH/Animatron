@@ -134,6 +134,45 @@ impl EditorSession {
         self.rebuild_buffers();
     }
 
+    pub fn load_empty_project(&mut self, name: &str) {
+        self.skeleton = Skeleton::new(build_empty_skeleton(name));
+        self.selected_bone = Some(0);
+        self.hovered_bone = None;
+        self.rebuild_buffers();
+    }
+
+    pub fn load_starter_rig(&mut self, name: &str) {
+        self.skeleton = Skeleton::new(build_starter_rig(name));
+        self.selected_bone = Some(0);
+        self.hovered_bone = None;
+        self.rebuild_buffers();
+    }
+
+    pub fn load_demo_project(&mut self) {
+        self.skeleton = Skeleton::new(build_demo_humanoid());
+        self.selected_bone = Some(2);
+        self.hovered_bone = None;
+        self.rebuild_buffers();
+    }
+
+    pub fn export_skeleton_json(&self) -> String {
+        let mut snapshot = self.skeleton.data.clone();
+        for (data, bone) in snapshot.bones.iter_mut().zip(self.skeleton.bones.iter()) {
+            data.setup = bone.local;
+        }
+        serde_json::to_string(&snapshot).unwrap_or_else(|_| "{}".to_string())
+    }
+
+    pub fn load_skeleton_json(&mut self, json: &str) -> Result<(), JsValue> {
+        let data = parse_and_validate_skeleton(json).map_err(|err| JsValue::from_str(&err))?;
+        let has_bones = !data.bones.is_empty();
+        self.skeleton = Skeleton::new(data);
+        self.selected_bone = if has_bones { Some(0) } else { None };
+        self.hovered_bone = None;
+        self.rebuild_buffers();
+        Ok(())
+    }
+
     /// Demostración procedural suave (respiración en torso + balanceo de brazos) para validar
     /// en tiempo real los 5 modos de herencia (ej. `head` en `NoScale` vs `Normal`).
     pub fn step_idle_demo(&mut self, time_sec: f32) {
@@ -278,6 +317,112 @@ impl EditorSession {
 impl Default for EditorSession {
     fn default() -> Self {
         Self::new()
+    }
+}
+
+fn parse_and_validate_skeleton(json: &str) -> Result<SkeletonData, String> {
+    let data: SkeletonData =
+        serde_json::from_str(json).map_err(|err| format!("Skeleton JSON inválido: {err}"))?;
+
+    let bone_count = data.bones.len();
+    for (i, bone) in data.bones.iter().enumerate() {
+        if let Some(parent) = bone.parent {
+            if parent >= i {
+                return Err(format!(
+                    "Hueso '{}' (índice {}) tiene un parent inválido ({}). Debe ser menor que su índice.",
+                    bone.name, i, parent
+                ));
+            }
+        }
+    }
+
+    for slot in &data.slots {
+        if slot.bone_index >= bone_count {
+            return Err(format!(
+                "Slot '{}' referencia un bone_index fuera de rango ({}).",
+                slot.name, slot.bone_index
+            ));
+        }
+    }
+
+    Ok(data)
+}
+
+fn build_empty_skeleton(name: &str) -> SkeletonData {
+    let col_core = [0.96, 0.75, 0.25, 1.0];
+    SkeletonData {
+        name: if name.trim().is_empty() {
+            "Sin título".into()
+        } else {
+            name.trim().into()
+        },
+        bones: vec![BoneData {
+            name: "root".into(),
+            parent: None,
+            length: 0.0,
+            setup: Transform2D::default(),
+            inherit: InheritMode::Normal,
+            color: col_core,
+        }],
+        slots: Vec::new(),
+        regions: BTreeMap::new(),
+    }
+}
+
+fn build_starter_rig(name: &str) -> SkeletonData {
+    let col_core = [0.96, 0.75, 0.25, 1.0];
+    SkeletonData {
+        name: if name.trim().is_empty() {
+            "Sin título".into()
+        } else {
+            name.trim().into()
+        },
+        bones: vec![
+            BoneData {
+                name: "root".into(),
+                parent: None,
+                length: 0.0,
+                setup: Transform2D::default(),
+                inherit: InheritMode::Normal,
+                color: col_core,
+            },
+            BoneData {
+                name: "pelvis".into(),
+                parent: Some(0),
+                length: 24.0,
+                setup: Transform2D {
+                    y: 96.0,
+                    rotation: 90.0,
+                    ..Default::default()
+                },
+                inherit: InheritMode::Normal,
+                color: col_core,
+            },
+            BoneData {
+                name: "torso".into(),
+                parent: Some(1),
+                length: 72.0,
+                setup: Transform2D {
+                    x: 24.0,
+                    ..Default::default()
+                },
+                inherit: InheritMode::Normal,
+                color: col_core,
+            },
+            BoneData {
+                name: "head".into(),
+                parent: Some(2),
+                length: 44.0,
+                setup: Transform2D {
+                    x: 74.0,
+                    ..Default::default()
+                },
+                inherit: InheritMode::NoScale,
+                color: col_core,
+            },
+        ],
+        slots: Vec::new(),
+        regions: BTreeMap::new(),
     }
 }
 
@@ -457,5 +602,53 @@ mod tests {
         assert_eq!(s.bones_overlay_len(), 12 * FLOATS_PER_BONE_OVERLAY);
         s.step_idle_demo(1.0);
         assert!(s.projection_json().contains("\"drawCalls\":2"));
+    }
+
+    #[test]
+    fn loads_empty_starter_and_demo_projects() {
+        let mut s = EditorSession::new();
+
+        s.load_empty_project("Hero");
+        assert_eq!(s.skeleton.data.name, "Hero");
+        assert_eq!(s.skeleton.bones.len(), 1);
+        assert!(s.skeleton.slots.is_empty());
+        assert_eq!(s.selected_bone, Some(0));
+
+        s.load_starter_rig("Knight");
+        assert_eq!(s.skeleton.data.name, "Knight");
+        assert_eq!(s.skeleton.bones.len(), 4);
+        assert_eq!(s.skeleton.data.bones[3].inherit, InheritMode::NoScale);
+        assert!(s.skeleton.slots.is_empty());
+        assert_eq!(s.selected_bone, Some(0));
+
+        s.load_demo_project();
+        assert_eq!(s.skeleton.data.name, "DemoHero");
+        assert_eq!(s.skeleton.bones.len(), 12);
+        assert_eq!(s.selected_bone, Some(2));
+    }
+
+    #[test]
+    fn export_and_validate_skeleton_json_round_trip() {
+        let mut s = EditorSession::new();
+        s.load_starter_rig("RoundTrip");
+        s.set_bone_transform(2, 30.0, 5.0, 12.5, 1.1, 0.9);
+
+        let exported = s.export_skeleton_json();
+        let parsed = parse_and_validate_skeleton(&exported).expect("exported JSON should be valid");
+        assert_eq!(parsed.name, "RoundTrip");
+        assert_eq!(parsed.bones.len(), 4);
+        assert!((parsed.bones[2].setup.x - 30.0).abs() < 1e-4);
+        assert!((parsed.bones[2].setup.rotation - 12.5).abs() < 1e-4);
+
+        // Invalid JSON fails
+        assert!(parse_and_validate_skeleton("{not json").is_err());
+
+        // Parent >= index fails (topological invariant)
+        let bad_parent = r#"{"name":"Bad","bones":[{"name":"root","parent":0,"length":0,"setup":{"x":0,"y":0,"rotation":0,"scaleX":1,"scaleY":1},"inherit":"normal","color":[1,1,1,1]}],"slots":[],"regions":{}}"#;
+        assert!(parse_and_validate_skeleton(bad_parent).is_err());
+
+        // Out-of-range slot bone_index fails
+        let bad_slot = r#"{"name":"BadSlot","bones":[{"name":"root","parent":null,"length":0,"setup":{"x":0,"y":0,"rotation":0,"scaleX":1,"scaleY":1},"inherit":"normal","color":[1,1,1,1]}],"slots":[{"name":"s","boneIndex":3,"color":[1,1,1,1],"blendMode":"normal","attachment":null}],"regions":{}}"#;
+        assert!(parse_and_validate_skeleton(bad_slot).is_err());
     }
 }

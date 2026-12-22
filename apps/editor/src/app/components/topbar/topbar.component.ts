@@ -30,15 +30,21 @@ export function isTauriRuntime(): boolean {
         (dblclick)="onTitlebarDoubleClick($event)"
       >
         <!-- Far left: App icon -->
-        <button
-          type="button"
-          class="brand-icon-btn"
-          title="Acerca de Animatron"
-          aria-label="Acerca de Animatron"
-          (click)="openAbout.emit()"
-        >
-          <img src="icon.svg" class="brand-icon" width="22" height="22" alt="" aria-hidden="true" />
-        </button>
+        @if (hasActiveProject()) {
+          <button
+            type="button"
+            class="brand-icon-btn"
+            title="Pantalla de inicio"
+            aria-label="Pantalla de inicio"
+            (click)="goWelcome.emit()"
+          >
+            <img src="icon.svg" class="brand-icon" width="22" height="22" alt="" aria-hidden="true" />
+          </button>
+        } @else {
+          <span class="brand-icon-static" aria-hidden="true">
+            <img src="icon.svg" class="brand-icon" width="22" height="22" alt="" />
+          </span>
+        }
 
         <!-- Application menubar immediately after the icon -->
         <div
@@ -68,9 +74,50 @@ export function isTauriRuntime(): boolean {
             style="position-anchor: --menu-file"
           >
             <div focusgroup="menu nomemory" aria-labelledby="menu-trigger-file" class="menu-list">
-              <button type="button" class="menu-item" (click)="runMenuAction('menu-file', onResetPose)">
-                <span class="menu-item-label">Reiniciar escena</span>
+              <button type="button" class="menu-item" (click)="runMenuAction('menu-file', onOpenNewProject)">
+                <span class="menu-item-label">Nuevo proyecto…</span>
+                <span class="menu-shortcut">Ctrl+Shift+N</span>
+              </button>
+              <button type="button" class="menu-item" (click)="runMenuAction('menu-file', onOpenProject)">
+                <span class="menu-item-label">Abrir proyecto…</span>
+                <span class="menu-shortcut">Ctrl+O</span>
+              </button>
+              <button
+                type="button"
+                class="menu-item"
+                [attr.aria-disabled]="!hasActiveProject()"
+                (click)="hasActiveProject() && runMenuAction('menu-file', onGoWelcome)"
+              >
+                <span class="menu-item-label">Pantalla de inicio</span>
                 <span class="menu-shortcut"></span>
+              </button>
+              <hr class="menu-sep" />
+              <button
+                type="button"
+                class="menu-item"
+                [attr.aria-disabled]="!hasActiveProject()"
+                (click)="hasActiveProject() && runMenuAction('menu-file', onSaveProject)"
+              >
+                <span class="menu-item-label">Guardar</span>
+                <span class="menu-shortcut">Ctrl+S</span>
+              </button>
+              <button
+                type="button"
+                class="menu-item"
+                [attr.aria-disabled]="!hasActiveProject()"
+                (click)="hasActiveProject() && runMenuAction('menu-file', onSaveProjectAs)"
+              >
+                <span class="menu-item-label">Guardar como…</span>
+                <span class="menu-shortcut">Ctrl+Shift+S</span>
+              </button>
+              <button
+                type="button"
+                class="menu-item"
+                [attr.aria-disabled]="!hasActiveProject()"
+                (click)="hasActiveProject() && runMenuAction('menu-file', onResetPose)"
+              >
+                <span class="menu-item-label">Reiniciar pose</span>
+                <span class="menu-shortcut">R</span>
               </button>
               @if (isTauri) {
                 <hr class="menu-sep" />
@@ -103,19 +150,29 @@ export function isTauriRuntime(): boolean {
             style="position-anchor: --menu-edit"
           >
             <div focusgroup="menu nomemory" aria-labelledby="menu-trigger-edit" class="menu-list">
-              <button type="button" class="menu-item" (click)="runMenuAction('menu-edit', onResetPose)">
+              <button
+                type="button"
+                class="menu-item"
+                [attr.aria-disabled]="!hasActiveProject()"
+                (click)="hasActiveProject() && runMenuAction('menu-edit', onResetPose)"
+              >
                 <span class="menu-item-label">Restablecer pose</span>
                 <span class="menu-shortcut">R</span>
               </button>
-              <button type="button" class="menu-item" (click)="runMenuAction('menu-edit', onSelectRootBone)">
+              <button
+                type="button"
+                class="menu-item"
+                [attr.aria-disabled]="!hasActiveProject()"
+                (click)="hasActiveProject() && runMenuAction('menu-edit', onSelectRootBone)"
+              >
                 <span class="menu-item-label">Seleccionar hueso raíz</span>
                 <span class="menu-shortcut"></span>
               </button>
               <button
                 type="button"
                 class="menu-item"
-                [attr.aria-disabled]="!hasSelectedBone()"
-                (click)="hasSelectedBone() && runMenuAction('menu-edit', onClearSelection)"
+                [attr.aria-disabled]="!hasActiveProject() || !hasSelectedBone()"
+                (click)="hasActiveProject() && hasSelectedBone() && runMenuAction('menu-edit', onClearSelection)"
               >
                 <span class="menu-item-label">Deseleccionar hueso</span>
                 <span class="menu-shortcut">Esc</span>
@@ -148,8 +205,9 @@ export function isTauriRuntime(): boolean {
                 type="button"
                 class="menu-item"
                 role="menuitemradio"
+                [attr.aria-disabled]="!hasActiveProject()"
                 [attr.aria-checked]="workspaceMode() === 'setup'"
-                (click)="runMenuAction('menu-animation', onSetSetupMode)"
+                (click)="hasActiveProject() && runMenuAction('menu-animation', onSetSetupMode)"
               >
                 <span class="menu-check" aria-hidden="true">{{ workspaceMode() === 'setup' ? '✓' : '' }}</span>
                 <span class="menu-item-label">Modo Setup</span>
@@ -159,8 +217,9 @@ export function isTauriRuntime(): boolean {
                 type="button"
                 class="menu-item"
                 role="menuitemradio"
+                [attr.aria-disabled]="!hasActiveProject()"
                 [attr.aria-checked]="workspaceMode() === 'animate'"
-                (click)="runMenuAction('menu-animation', onSetAnimateMode)"
+                (click)="hasActiveProject() && runMenuAction('menu-animation', onSetAnimateMode)"
               >
                 <span class="menu-check" aria-hidden="true">{{ workspaceMode() === 'animate' ? '✓' : '' }}</span>
                 <span class="menu-item-label">Modo Animate</span>
@@ -171,8 +230,9 @@ export function isTauriRuntime(): boolean {
                 type="button"
                 class="menu-item"
                 role="menuitemcheckbox"
+                [attr.aria-disabled]="!hasActiveProject()"
                 [attr.aria-checked]="idleDemo()"
-                (click)="runMenuAction('menu-animation', onToggleIdleDemo)"
+                (click)="hasActiveProject() && runMenuAction('menu-animation', onToggleIdleDemo)"
               >
                 <span class="menu-check" aria-hidden="true">{{ idleDemo() ? '✓' : '' }}</span>
                 <span class="menu-item-label">Idle Breathing Demo</span>
@@ -206,8 +266,9 @@ export function isTauriRuntime(): boolean {
                 type="button"
                 class="menu-item"
                 role="menuitemcheckbox"
+                [attr.aria-disabled]="!hasActiveProject()"
                 [attr.aria-checked]="showBones()"
-                (click)="runMenuAction('menu-view', onToggleShowBones)"
+                (click)="hasActiveProject() && runMenuAction('menu-view', onToggleShowBones)"
               >
                 <span class="menu-check" aria-hidden="true">{{ showBones() ? '✓' : '' }}</span>
                 <span class="menu-item-label">Mostrar huesos</span>
@@ -216,8 +277,9 @@ export function isTauriRuntime(): boolean {
                 type="button"
                 class="menu-item"
                 role="menuitemcheckbox"
+                [attr.aria-disabled]="!hasActiveProject()"
                 [attr.aria-checked]="showLabels()"
-                (click)="runMenuAction('menu-view', onToggleShowLabels)"
+                (click)="hasActiveProject() && runMenuAction('menu-view', onToggleShowLabels)"
               >
                 <span class="menu-check" aria-hidden="true">{{ showLabels() ? '✓' : '' }}</span>
                 <span class="menu-item-label">Mostrar nombres</span>
@@ -226,14 +288,20 @@ export function isTauriRuntime(): boolean {
                 type="button"
                 class="menu-item"
                 role="menuitemcheckbox"
+                [attr.aria-disabled]="!hasActiveProject()"
                 [attr.aria-checked]="pixelArtMode()"
-                (click)="runMenuAction('menu-view', onTogglePixelArtMode)"
+                (click)="hasActiveProject() && runMenuAction('menu-view', onTogglePixelArtMode)"
               >
                 <span class="menu-check" aria-hidden="true">{{ pixelArtMode() ? '✓' : '' }}</span>
                 <span class="menu-item-label">Filtrado Pixel Art (Nearest)</span>
               </button>
               <hr class="menu-sep" />
-              <button type="button" class="menu-item" (click)="runMenuAction('menu-view', onFitView)">
+              <button
+                type="button"
+                class="menu-item"
+                [attr.aria-disabled]="!hasActiveProject()"
+                (click)="hasActiveProject() && runMenuAction('menu-view', onFitView)"
+              >
                 <span class="menu-item-label">Encuadrar personaje</span>
                 <span class="menu-shortcut">F</span>
               </button>
@@ -242,8 +310,9 @@ export function isTauriRuntime(): boolean {
                 type="button"
                 class="menu-item"
                 role="menuitemcheckbox"
+                [attr.aria-disabled]="!hasActiveProject()"
                 [attr.aria-checked]="showLeftPanel()"
-                (click)="runMenuAction('menu-view', onToggleLeftPanel)"
+                (click)="hasActiveProject() && runMenuAction('menu-view', onToggleLeftPanel)"
               >
                 <span class="menu-check" aria-hidden="true">{{ showLeftPanel() ? '✓' : '' }}</span>
                 <span class="menu-item-label">Panel de huesos</span>
@@ -252,8 +321,9 @@ export function isTauriRuntime(): boolean {
                 type="button"
                 class="menu-item"
                 role="menuitemcheckbox"
+                [attr.aria-disabled]="!hasActiveProject()"
                 [attr.aria-checked]="showRightPanel()"
-                (click)="runMenuAction('menu-view', onToggleRightPanel)"
+                (click)="hasActiveProject() && runMenuAction('menu-view', onToggleRightPanel)"
               >
                 <span class="menu-check" aria-hidden="true">{{ showRightPanel() ? '✓' : '' }}</span>
                 <span class="menu-item-label">Panel Inspector</span>
@@ -262,8 +332,9 @@ export function isTauriRuntime(): boolean {
                 type="button"
                 class="menu-item"
                 role="menuitemcheckbox"
+                [attr.aria-disabled]="!hasActiveProject()"
                 [attr.aria-checked]="showDopesheet()"
-                (click)="runMenuAction('menu-view', onToggleDopesheet)"
+                (click)="hasActiveProject() && runMenuAction('menu-view', onToggleDopesheet)"
               >
                 <span class="menu-check" aria-hidden="true">{{ showDopesheet() ? '✓' : '' }}</span>
                 <span class="menu-item-label">Panel Dopesheet</span>
@@ -292,6 +363,10 @@ export function isTauriRuntime(): boolean {
             style="position-anchor: --menu-help"
           >
             <div focusgroup="menu nomemory" aria-labelledby="menu-trigger-help" class="menu-list">
+              <button type="button" class="menu-item" (click)="runMenuAction('menu-help', onOpenHelpGuide)">
+                <span class="menu-item-label">Guía de usuario</span>
+                <span class="menu-shortcut">F1</span>
+              </button>
               <button type="button" class="menu-item" (click)="runMenuAction('menu-help', onOpenShortcuts)">
                 <span class="menu-item-label">Atajos de teclado</span>
                 <span class="menu-shortcut">?</span>
@@ -307,75 +382,91 @@ export function isTauriRuntime(): boolean {
 
         <div class="window-drag-region" data-tauri-drag-region></div>
 
-        <!-- Centered project / studio identity -->
-        <div class="header-section project-meta" data-tauri-drag-region>
-          <span class="app-title" data-tauri-drag-region>Animatron</span>
-          <span class="milestone-badge" data-tauri-drag-region>M1 • Skeleton</span>
-        </div>
-
-        <div class="window-drag-region" data-tauri-drag-region></div>
-
-        <!-- Right-side compact panel toggles (unified with Celari & Spritarium) -->
-        <div class="header-section quick-utility-actions">
-          <div class="opt-group" role="group" aria-label="Paneles">
-            <button
-              type="button"
-              class="icon-btn"
-              [attr.aria-pressed]="showLeftPanel()"
-              title="Mostrar/ocultar panel de huesos"
-              aria-label="Mostrar/ocultar panel de huesos"
-              (click)="toggleLeftPanel.emit()"
-            >
-              <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true">
-                <rect x="1.5" y="2.2" width="13" height="11.6" rx="1.8" />
-                <line x1="5.5" y1="2.2" x2="5.5" y2="13.8" />
-                @if (showLeftPanel()) {
-                  <rect x="2.3" y="3" width="2.4" height="10" rx="0.6" fill="currentColor" stroke="none" opacity="0.7" />
-                }
-              </svg>
-            </button>
-            <button
-              type="button"
-              class="icon-btn"
-              [attr.aria-pressed]="showDopesheet()"
-              title="Mostrar/ocultar Dopesheet"
-              aria-label="Mostrar/ocultar Dopesheet"
-              (click)="toggleDopesheet.emit()"
-            >
-              <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true">
-                <rect x="1.5" y="2.2" width="13" height="11.6" rx="1.8" />
-                <line x1="1.5" y1="9.8" x2="14.5" y2="9.8" />
-                @if (showDopesheet()) {
-                  <rect x="2.3" y="10.6" width="11.4" height="2.4" rx="0.6" fill="currentColor" stroke="none" opacity="0.7" />
-                }
-              </svg>
-            </button>
-            <button
-              type="button"
-              class="icon-btn"
-              [attr.aria-pressed]="showRightPanel()"
-              title="Mostrar/ocultar panel Inspector"
-              aria-label="Mostrar/ocultar panel Inspector"
-              (click)="toggleRightPanel.emit()"
-            >
-              <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true">
-                <rect x="1.5" y="2.2" width="13" height="11.6" rx="1.8" />
-                <line x1="10.5" y1="2.2" x2="10.5" y2="13.8" />
-                @if (showRightPanel()) {
-                  <rect x="11.3" y="3" width="2.4" height="10" rx="0.6" fill="currentColor" stroke="none" opacity="0.7" />
-                }
-              </svg>
-            </button>
+        @if (hasActiveProject()) {
+          <!-- Centered active project identity -->
+          <div class="header-section project-meta" data-tauri-drag-region>
+            <input
+              class="project-name-input"
+              type="text"
+              [value]="projectName()"
+              aria-label="Nombre del proyecto"
+              (change)="onRenameInput($event)"
+            />
+            @if (hasUnsavedChanges()) {
+              <span
+                class="unsaved-dot"
+                title="Cambios sin guardar"
+                role="status"
+                aria-label="Cambios sin guardar"
+              ></span>
+            }
+            <span class="milestone-badge" data-tauri-drag-region>{{ projectFps() }} FPS</span>
           </div>
 
-          <span
-            class="status-dot"
-            [class.ready]="engineReady()"
-            [title]="tauriHostStatus()"
-            role="status"
-            [attr.aria-label]="tauriHostStatus()"
-          ></span>
-        </div>
+          <div class="window-drag-region" data-tauri-drag-region></div>
+
+          <!-- Right-side compact panel toggles (unified with Celari & Spritarium) -->
+          <div class="header-section quick-utility-actions">
+            <div class="opt-group" role="group" aria-label="Paneles">
+              <button
+                type="button"
+                class="icon-btn"
+                [attr.aria-pressed]="showLeftPanel()"
+                title="Mostrar/ocultar panel de huesos"
+                aria-label="Mostrar/ocultar panel de huesos"
+                (click)="toggleLeftPanel.emit()"
+              >
+                <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true">
+                  <rect x="1.5" y="2.2" width="13" height="11.6" rx="1.8" />
+                  <line x1="5.5" y1="2.2" x2="5.5" y2="13.8" />
+                  @if (showLeftPanel()) {
+                    <rect x="2.3" y="3" width="2.4" height="10" rx="0.6" fill="currentColor" stroke="none" opacity="0.7" />
+                  }
+                </svg>
+              </button>
+              <button
+                type="button"
+                class="icon-btn"
+                [attr.aria-pressed]="showDopesheet()"
+                title="Mostrar/ocultar Dopesheet"
+                aria-label="Mostrar/ocultar Dopesheet"
+                (click)="toggleDopesheet.emit()"
+              >
+                <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true">
+                  <rect x="1.5" y="2.2" width="13" height="11.6" rx="1.8" />
+                  <line x1="1.5" y1="9.8" x2="14.5" y2="9.8" />
+                  @if (showDopesheet()) {
+                    <rect x="2.3" y="10.6" width="11.4" height="2.4" rx="0.6" fill="currentColor" stroke="none" opacity="0.7" />
+                  }
+                </svg>
+              </button>
+              <button
+                type="button"
+                class="icon-btn"
+                [attr.aria-pressed]="showRightPanel()"
+                title="Mostrar/ocultar panel Inspector"
+                aria-label="Mostrar/ocultar panel Inspector"
+                (click)="toggleRightPanel.emit()"
+              >
+                <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true">
+                  <rect x="1.5" y="2.2" width="13" height="11.6" rx="1.8" />
+                  <line x1="10.5" y1="2.2" x2="10.5" y2="13.8" />
+                  @if (showRightPanel()) {
+                    <rect x="11.3" y="3" width="2.4" height="10" rx="0.6" fill="currentColor" stroke="none" opacity="0.7" />
+                  }
+                </svg>
+              </button>
+            </div>
+
+            <span
+              class="status-dot"
+              [class.ready]="engineReady()"
+              [title]="tauriHostStatus()"
+              role="status"
+              [attr.aria-label]="tauriHostStatus()"
+            ></span>
+          </div>
+        }
 
         <!-- Circular window controls (Tauri frameless mode) -->
         @if (isTauri) {
@@ -426,98 +517,100 @@ export function isTauriRuntime(): boolean {
         }
       </div>
 
-      <!-- Row 2: Contextual options & viewport quick bar -->
-      <div
-        #toolbarEl
-        class="options-bar"
-        role="toolbar"
-        focusgroup="toolbar wrap"
-        aria-label="Opciones del editor"
-      >
-        <div class="seg-mini" role="group" aria-label="Modo de trabajo">
-          <button
-            type="button"
-            class="seg-mini-btn mode-setup"
-            [attr.aria-pressed]="workspaceMode() === 'setup'"
-            (click)="modeChange.emit('setup')"
-          >
-            Setup
-          </button>
-          <button
-            type="button"
-            class="seg-mini-btn mode-animate"
-            [attr.aria-pressed]="workspaceMode() === 'animate'"
-            (click)="modeChange.emit('animate')"
-          >
-            Animate
-          </button>
-        </div>
-
-        <span class="sep" role="separator" aria-orientation="vertical"></span>
-
-        <button
-          type="button"
-          class="toggle-chip"
-          [class.cyan-chip]="idleDemo()"
-          [attr.aria-pressed]="idleDemo()"
-          (click)="toggleIdleDemo.emit()"
+      <!-- Row 2: Contextual options & viewport quick bar (only when editing a project) -->
+      @if (hasActiveProject()) {
+        <div
+          #toolbarEl
+          class="options-bar"
+          role="toolbar"
+          focusgroup="toolbar wrap"
+          aria-label="Opciones del editor"
         >
-          {{ idleDemo() ? '■ Pausar Idle Demo' : '▶ Idle Breathing Demo' }}
-        </button>
+          <div class="seg-mini" role="group" aria-label="Modo de trabajo">
+            <button
+              type="button"
+              class="seg-mini-btn mode-setup"
+              [attr.aria-pressed]="workspaceMode() === 'setup'"
+              (click)="modeChange.emit('setup')"
+            >
+              Setup
+            </button>
+            <button
+              type="button"
+              class="seg-mini-btn mode-animate"
+              [attr.aria-pressed]="workspaceMode() === 'animate'"
+              (click)="modeChange.emit('animate')"
+            >
+              Animate
+            </button>
+          </div>
 
-        <button
-          type="button"
-          class="toggle-chip"
-          (click)="resetPose.emit()"
-        >
-          Reset Pose
-        </button>
+          <span class="sep" role="separator" aria-orientation="vertical"></span>
 
-        <div class="options-spacer" aria-hidden="true"></div>
+          <button
+            type="button"
+            class="toggle-chip"
+            [class.cyan-chip]="idleDemo()"
+            [attr.aria-pressed]="idleDemo()"
+            (click)="toggleIdleDemo.emit()"
+          >
+            {{ idleDemo() ? '■ Pausar Idle Demo' : '▶ Idle Breathing Demo' }}
+          </button>
 
-        <div class="opt-group" role="group" aria-label="Visualización del viewport">
           <button
             type="button"
-            class="toggle-chip compact-chip"
-            [attr.aria-pressed]="showBones()"
-            title="Mostrar/ocultar huesos"
-            (click)="toggleShowBones.emit()"
+            class="toggle-chip"
+            (click)="resetPose.emit()"
           >
-            Huesos
+            Reset Pose
           </button>
-          <button
-            type="button"
-            class="toggle-chip compact-chip"
-            [attr.aria-pressed]="showLabels()"
-            title="Mostrar/ocultar nombres de huesos"
-            (click)="toggleShowLabels.emit()"
-          >
-            Nombres
-          </button>
-          <button
-            type="button"
-            class="toggle-chip compact-chip"
-            [class.amber-chip]="pixelArtMode()"
-            [attr.aria-pressed]="pixelArtMode()"
-            title="Alternar filtrado Linear (HD) / Nearest (Pixel Art)"
-            (click)="togglePixelArtMode.emit()"
-          >
-            {{ pixelArtMode() ? 'Nearest' : 'Linear' }}
-          </button>
-          <button
-            type="button"
-            class="toggle-chip compact-chip"
-            title="Encuadrar personaje (F)"
-            (click)="fitView.emit()"
-          >
-            Fit
-          </button>
+
+          <div class="options-spacer" aria-hidden="true"></div>
+
+          <div class="opt-group" role="group" aria-label="Visualización del viewport">
+            <button
+              type="button"
+              class="toggle-chip compact-chip"
+              [attr.aria-pressed]="showBones()"
+              title="Mostrar/ocultar huesos"
+              (click)="toggleShowBones.emit()"
+            >
+              Huesos
+            </button>
+            <button
+              type="button"
+              class="toggle-chip compact-chip"
+              [attr.aria-pressed]="showLabels()"
+              title="Mostrar/ocultar nombres de huesos"
+              (click)="toggleShowLabels.emit()"
+            >
+              Nombres
+            </button>
+            <button
+              type="button"
+              class="toggle-chip compact-chip"
+              [class.amber-chip]="pixelArtMode()"
+              [attr.aria-pressed]="pixelArtMode()"
+              title="Alternar filtrado Linear (HD) / Nearest (Pixel Art)"
+              (click)="togglePixelArtMode.emit()"
+            >
+              {{ pixelArtMode() ? 'Nearest' : 'Linear' }}
+            </button>
+            <button
+              type="button"
+              class="toggle-chip compact-chip"
+              title="Encuadrar personaje (F)"
+              (click)="fitView.emit()"
+            >
+              Fit
+            </button>
+          </div>
+
+          <span class="sep" role="separator" aria-orientation="vertical"></span>
+
+          <span class="host-pill">{{ tauriHostStatus() }}</span>
         </div>
-
-        <span class="sep" role="separator" aria-orientation="vertical"></span>
-
-        <span class="host-pill">{{ tauriHostStatus() }}</span>
-      </div>
+      }
     </header>
   `,
   styles: [`
@@ -562,7 +655,8 @@ export function isTauriRuntime(): boolean {
       min-inline-size: 8px;
     }
 
-    .brand-icon-btn {
+    .brand-icon-btn,
+    .brand-icon-static {
       display: inline-flex;
       align-items: center;
       justify-content: center;
@@ -572,8 +666,11 @@ export function isTauriRuntime(): boolean {
       border-radius: 6px;
       border: 1px solid transparent;
       background: transparent;
-      cursor: pointer;
       flex-shrink: 0;
+    }
+
+    .brand-icon-btn {
+      cursor: pointer;
     }
 
     @media (hover: hover) {
@@ -712,12 +809,38 @@ export function isTauriRuntime(): boolean {
       flex-shrink: 0;
     }
 
-    .app-title {
+    .project-name-input {
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: 4px;
+      padding: 2px 6px;
       font-size: 12.5px;
-      font-weight: 600;
-      letter-spacing: 0.02em;
+      font-weight: 500;
+      inline-size: 132px;
+      text-align: center;
       color: var(--text-primary);
-      white-space: nowrap;
+    }
+
+    @media (hover: hover) {
+      .project-name-input:hover {
+        border-color: var(--border-subtle);
+        background: var(--bg-input);
+      }
+    }
+
+    .project-name-input:focus {
+      border-color: var(--accent-hover);
+      background: var(--bg-input);
+      text-align: left;
+      outline: none;
+    }
+
+    .unsaved-dot {
+      inline-size: 7px;
+      block-size: 7px;
+      border-radius: 999px;
+      background: var(--amber);
+      flex-shrink: 0;
     }
 
     .milestone-badge {
@@ -970,8 +1093,12 @@ export class TopbarComponent implements AfterViewInit {
   readonly openMenuId = signal<string | null>(null);
 
   // Inputs owned by App
+  readonly hasActiveProject = input<boolean>(false);
+  readonly projectName = input<string>('Animatron');
+  readonly projectFps = input<number>(60);
+  readonly hasUnsavedChanges = input<boolean>(false);
   readonly workspaceMode = input<'setup' | 'animate'>('setup');
-  readonly idleDemo = input<boolean>(true);
+  readonly idleDemo = input<boolean>(false);
   readonly showBones = input<boolean>(true);
   readonly showLabels = input<boolean>(false);
   readonly pixelArtMode = input<boolean>(false);
@@ -983,6 +1110,12 @@ export class TopbarComponent implements AfterViewInit {
   readonly hasSelectedBone = input<boolean>(false);
 
   // Outputs
+  readonly openNewProject = output<void>();
+  readonly openProject = output<void>();
+  readonly goWelcome = output<void>();
+  readonly saveProject = output<void>();
+  readonly saveProjectAs = output<void>();
+  readonly renameProject = output<string>();
   readonly modeChange = output<'setup' | 'animate'>();
   readonly toggleIdleDemo = output<void>();
   readonly resetPose = output<void>();
@@ -995,6 +1128,7 @@ export class TopbarComponent implements AfterViewInit {
   readonly toggleLeftPanel = output<void>();
   readonly toggleRightPanel = output<void>();
   readonly toggleDopesheet = output<void>();
+  readonly openHelpGuide = output<void>();
   readonly openShortcuts = output<void>();
   readonly openAbout = output<void>();
 
@@ -1020,6 +1154,11 @@ export class TopbarComponent implements AfterViewInit {
   }
 
   // Bound menu callbacks
+  readonly onOpenNewProject = (): void => this.openNewProject.emit();
+  readonly onOpenProject = (): void => this.openProject.emit();
+  readonly onGoWelcome = (): void => this.goWelcome.emit();
+  readonly onSaveProject = (): void => this.saveProject.emit();
+  readonly onSaveProjectAs = (): void => this.saveProjectAs.emit();
   readonly onResetPose = (): void => this.resetPose.emit();
   readonly onSelectRootBone = (): void => this.selectRootBone.emit();
   readonly onClearSelection = (): void => this.clearSelection.emit();
@@ -1033,8 +1172,14 @@ export class TopbarComponent implements AfterViewInit {
   readonly onToggleLeftPanel = (): void => this.toggleLeftPanel.emit();
   readonly onToggleRightPanel = (): void => this.toggleRightPanel.emit();
   readonly onToggleDopesheet = (): void => this.toggleDopesheet.emit();
+  readonly onOpenHelpGuide = (): void => this.openHelpGuide.emit();
   readonly onOpenShortcuts = (): void => this.openShortcuts.emit();
   readonly onOpenAbout = (): void => this.openAbout.emit();
+
+  onRenameInput(event: Event): void {
+    const val = (event.target as HTMLInputElement).value;
+    this.renameProject.emit(val);
+  }
 
   runMenuAction(menuId: string, action: () => void | Promise<void>): void {
     this.closeMenuById(menuId);

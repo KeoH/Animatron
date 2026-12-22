@@ -149,6 +149,41 @@ export class WasmEngineService {
     this.syncProjection();
   }
 
+  loadEmptyProject(name: string): void {
+    if (!this.session) return;
+    this.session.load_empty_project(name);
+    this.syncProjection();
+  }
+
+  loadStarterRig(name: string): void {
+    if (!this.session) return;
+    this.session.load_starter_rig(name);
+    this.syncProjection();
+  }
+
+  loadDemoProject(): void {
+    if (!this.session) return;
+    this.session.load_demo_project();
+    this.syncProjection();
+  }
+
+  exportSkeletonJson(): string | null {
+    if (!this.session) return null;
+    return this.session.export_skeleton_json();
+  }
+
+  loadSkeletonJson(json: string): boolean {
+    if (!this.session) return false;
+    try {
+      this.session.load_skeleton_json(json);
+      this.syncProjection();
+      return true;
+    } catch (err) {
+      this.error.set(err instanceof Error ? err.message : String(err));
+      return false;
+    }
+  }
+
   /**
    * Vistas Zero-Copy directamente sobre la memoria lineal de WebAssembly.
    */
