@@ -125,13 +125,31 @@ fn host_info() -> Result<String, String> {
     manifest.to_canonical_json().map_err(|e| e.to_string())
 }
 
+#[tauri::command]
+fn read_project_file(path: String) -> Result<String, String> {
+    std::fs::read_to_string(&path)
+        .map_err(|err| format!("No se pudo leer el archivo '{}': {}", path, err))
+}
+
+#[tauri::command]
+fn write_project_file(path: String, content: String) -> Result<(), String> {
+    std::fs::write(&path, content)
+        .map_err(|err| format!("No se pudo guardar el archivo '{}': {}", path, err))
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     #[cfg(target_os = "linux")]
     ensure_linux_desktop_entry();
 
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![host_info])
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_fs::init())
+        .invoke_handler(tauri::generate_handler![
+            host_info,
+            read_project_file,
+            write_project_file
+        ])
         .setup(|app| {
             #[cfg(target_os = "linux")]
             {
@@ -175,6 +193,60 @@ mod tests {
         let parsed: serde_json::Value = serde_json::from_str(&json).expect("valid JSON");
         assert_eq!(parsed["name"], "Animatron M0 Sandbox");
         assert!(parsed["schemaVersion"].is_string());
+    }
+
+    fn temp_test_path(name: &str) -> String {
+        let nanos = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let seq = TEMP_COUNTER.fetch_add(1, Ordering::Relaxed);
+        let pid = std::process::id();
+        std::env::temp_dir()
+            .join(format!("animatron_test_{name}_{pid}_{nanos}_{seq}.animproj"))
+            .to_string_lossy()
+            .into_owned()
+    }
+
+    #[test]
+    fn writes_and_reads_project_file_round_trip() {
+        let path = temp_test_path("round_trip");
+        let payload = r#"{"format":"animatron-project","version":1}"#.to_string();
+
+        write_project_file(path.clone(), payload.clone()).expect("write should succeed");
+        let loaded = read_project_file(path.clone()).expect("read should succeed");
+        assert_eq!(loaded, payload);
+
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn overwrites_project_file_with_utf8() {
+        let path = temp_test_path("utf8");
+        let payload = r#"{"name":"Héroe_Animación","note":"áéíóú 🎮"}"#.to_string();
+
+        write_project_file(path.clone(), payload.clone()).expect("write should succeed");
+        assert_eq!(read_project_file(path.clone()).unwrap(), payload);
+
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn project_file_errors_on_missing_paths() {
+        let missing_file = temp_test_path("missing");
+        let err = read_project_file(missing_file.clone()).expect_err("missing read should fail");
+        assert!(err.contains("No se pudo leer el archivo"));
+        assert!(err.contains(&missing_file));
+
+        let missing_dir = std::path::PathBuf::from(temp_test_path("no_parent"));
+        let bad_target = missing_dir
+            .join("project.animproj")
+            .to_string_lossy()
+            .into_owned();
+        let werr =
+            write_project_file(bad_target.clone(), "{}".to_string()).expect_err("write should fail");
+        assert!(werr.contains("No se pudo guardar el archivo"));
+        assert!(werr.contains(&bad_target));
     }
 
     #[cfg(target_os = "linux")]

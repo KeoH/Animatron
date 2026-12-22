@@ -1,10 +1,22 @@
 import { computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { App } from './app';
+import { ProjectSessionService } from './core/services/project-session.service';
 import { WasmEngineService, type EditorProjection } from './core/wasm-engine.service';
 
 describe('App', () => {
+  let hasActiveProject = signal(false);
+  let projectName = signal('Sin título');
+  let projectFps = signal(60);
+  let hasUnsavedChanges = signal(false);
+
   beforeEach(async () => {
+    localStorage.clear();
+    hasActiveProject = signal(false);
+    projectName = signal('Sin título');
+    projectFps = signal(60);
+    hasUnsavedChanges = signal(false);
+
     const proj = signal<EditorProjection>({
       mode: 'setup',
       selectedBone: null,
@@ -36,40 +48,86 @@ describe('App', () => {
             setBoneInherit: () => undefined,
             stepIdleDemo: () => undefined,
             resetPose: () => undefined,
+            loadEmptyProject: () => undefined,
+            loadStarterRig: () => undefined,
+            loadDemoProject: () => undefined,
+            exportSkeletonJson: () => '{"name":"Test","bones":[],"slots":[],"regions":{}}',
+            loadSkeletonJson: () => true,
             getRenderView: () => null,
+          },
+        },
+        {
+          provide: ProjectSessionService,
+          useValue: {
+            hasActiveProject,
+            projectName,
+            projectFps,
+            hasUnsavedChanges,
+            createNewProject: async (name: string, fps: number) => {
+              projectName.set(name);
+              projectFps.set(fps);
+              hasActiveProject.set(true);
+            },
+            openDemoProject: async () => {
+              projectName.set('DemoHero');
+              projectFps.set(60);
+              hasActiveProject.set(true);
+            },
+            openProjectViaDialog: async () => ({ ok: false, cancelled: true }),
+            openRecentProject: async () => ({ ok: true }),
+            saveCurrentProject: async () => true,
+            renameProject: (name: string) => projectName.set(name),
+            markDirty: () => hasUnsavedChanges.set(true),
+            closeToWelcome: () => hasActiveProject.set(false),
           },
         },
       ],
     }).compileComponents();
   });
 
-  it('should create the Animatron shell', () => {
-    const fixture = TestBed.createComponent(App);
-    expect(fixture.componentInstance).toBeTruthy();
-  });
-
-  it('should render the unified topbar with app icon, menubar, and Setup/Animate switcher', async () => {
+  it('should boot into the Welcome Screen instead of loading the demo project', () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
-    await fixture.whenStable();
     const compiled = fixture.nativeElement as HTMLElement;
 
-    const icon = compiled.querySelector('app-topbar img.brand-icon') as HTMLImageElement | null;
-    expect(icon).toBeTruthy();
-    expect(icon?.getAttribute('src')).toBe('icon.svg');
+    expect(compiled.querySelector('app-welcome-screen')).toBeTruthy();
+    expect(compiled.querySelector('app-webgl2-viewport')).toBeNull();
+    expect(compiled.querySelector('.options-bar')).toBeNull();
+    expect(compiled.textContent).toContain('Nuevo proyecto…');
+    expect(compiled.textContent).toContain('Proyectos recientes');
+    expect(compiled.textContent).toContain('Abrir proyecto de ejemplo');
+  });
 
-    const headerText = compiled.querySelector('header')?.textContent ?? '';
-    expect(headerText).toContain('Animatron');
-    expect(headerText).toContain('Archivo');
-    expect(headerText).toContain('Editar');
-    expect(headerText).toContain('Animación');
-    expect(headerText).toContain('Ver');
-    expect(headerText).toContain('Ayuda');
-    expect(headerText).toContain('Setup');
-    expect(headerText).toContain('Animate');
+  it('should enter the editor when opening the demo project and return to Welcome via the brand icon', async () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    const compiled = fixture.nativeElement as HTMLElement;
+
+    const demoBtn = Array.from(compiled.querySelectorAll('button.start-action')).find((b) =>
+      b.textContent?.includes('Abrir proyecto de ejemplo'),
+    ) as HTMLButtonElement | undefined;
+    expect(demoBtn).toBeTruthy();
+    demoBtn?.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(compiled.querySelector('app-welcome-screen')).toBeNull();
+    expect(compiled.querySelector('app-webgl2-viewport')).toBeTruthy();
+    expect(compiled.querySelector('header')?.textContent).toContain('Setup');
+    expect(compiled.querySelector('header')?.textContent).toContain('Animate');
+
+    const homeBtn = compiled.querySelector(
+      'button[aria-label="Pantalla de inicio"]',
+    ) as HTMLButtonElement | null;
+    expect(homeBtn).toBeTruthy();
+    homeBtn?.click();
+    fixture.detectChanges();
+
+    expect(compiled.querySelector('app-welcome-screen')).toBeTruthy();
   });
 
   it('should switch to Animate mode and show the Dopesheet panel', () => {
+    hasActiveProject.set(true);
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
     const compiled = fixture.nativeElement as HTMLElement;
@@ -87,6 +145,7 @@ describe('App', () => {
   });
 
   it('should toggle left and right panels from the topbar controls', () => {
+    hasActiveProject.set(true);
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
     const compiled = fixture.nativeElement as HTMLElement;
