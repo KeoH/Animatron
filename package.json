@@ -9,7 +9,7 @@
     "dev:editor": "pnpm --filter @animatron/editor start",
     "dev:tauri": "pnpm --filter @animatron/editor tauri dev",
     "build:editor": "pnpm run build:wasm && pnpm --filter @animatron/editor build",
-    "build:tauri": "pnpm run build:wasm:release && pnpm --filter @animatron/editor tauri build",
+    "build:tauri": "pnpm --filter @animatron/editor tauri build",
     "test:rust": "cargo test --workspace",
     "test:editor": "pnpm --filter @animatron/editor test --no-watch",
     "test:editor:ci": "pnpm --filter @animatron/editor test:ci",
