@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Animatron",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "identifier": "dev.animatron.editor",
   "build": {
     "beforeDevCommand": "pnpm --dir ../.. run build:wasm && pnpm start",
@@ -29,7 +29,9 @@
       "csp": null,
       "assetProtocol": {
         "enable": true,
-        "scope": ["**"]
+        "scope": [
+          "**"
+        ]
       }
     }
   },
